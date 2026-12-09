@@ -356,3 +356,9 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: Android chuyển Nhắc nhở vào đầu Sự kiện của tôi và gom Đồng bộ Google/Sao lưu trong Dữ liệu và đồng bộ. Dùng Depth cho trang push, chuyển tab từ mũi tên thẻ bằng slide. Hai kiểu dock Đầy đủ/Tinh gọn tự mở thẻ khi có mục hôm nay, lọc theo lớp đang bật và tính cả sự kiện cá nhân. Ghép Bộ màu/Xem trước, lấy chuyển động vòng lan và icon của Snipz Theme Switch khi đổi độ sáng thực tế, bỏ giọt rơi.
 - Lý do: giữ điều hướng và nội dung lịch dễ nhìn, tận dụng dữ liệu và các thao tác hiện có. Chụp một khung theme cũ để hé lộ theme mới mà vẫn giữ cùng cây route và trạng thái cuộn.
 - Hệ quả: thêm `dockStyle` trong box settings, mặc định Đầy đủ. Web giữ điều hướng/bố cục cũ. Không đổi schema sự kiện, không đổi luồng Google hay nhắc nhở.
+
+## 2026-12-09 — D058 — Lưới lịch bám theo thao tác kéo và số tháng cuộn 3D
+- Bởi: user chốt hành vi cho Android và Web, agent chọn cách tích hợp
+- Quyết định: khóa theo trục chính mỗi lượt kéo. Kéo trái/lên sang tháng sau, phải/xuống về tháng trước. Chốt theo quãng kéo hoặc vận tốc, kéo ngắn thì trả lưới về. Nút ◀ ▶ dùng lượt trượt ngang cùng hiệu ứng số tháng.
+- Lý do: coi cả lưới là một khối và chỉ dựng thêm lưới tháng kề khi cần. Khi chốt, cuộn hai mặt số cũ/mới trong một dòng theo Drum Clock và đổi năm cùng mặt số khi qua năm mới.
+- Hệ quả: URL vẫn là trạng thái tháng được chốt sau chuyển động. Dùng lại quy tắc duyệt tháng âm, giữ hàng ngày trong tuần và phần còn lại của trang ở ngoài vùng trượt. Với giảm chuyển động, chốt trực tiếp khi nhả tay hoặc bấm nút.

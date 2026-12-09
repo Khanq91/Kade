@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kade/core/strings.dart';
 import 'package:kade/core/theme/kade_theme_extension.dart';
+import 'package:kade/features/month_view/month_number_roll.dart';
 import 'package:kade/features/month_view/month_view_screen.dart';
 
 import 'test_app.dart';
@@ -113,6 +115,117 @@ void main() {
     await tester.fling(find.byType(DayTile).first, const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text(Strings.monthTitle(3, 2027)), findsOneWidget);
+  });
+
+  for (final web in [false, true]) {
+    testWidgets('lưới bám theo trục vuốt trên ${web ? 'Web' : 'Android'}', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 800));
+      await tester.pumpWidget(
+        await testApp('/2027/02?lunar=1', isWeb: web, androidInterface: !web),
+      );
+      await tester.pumpAndSettle();
+
+      final current = find.byKey(key(10));
+      final origin = tester.getCenter(current);
+      final kind = web ? PointerDeviceKind.mouse : PointerDeviceKind.touch;
+      final drag = await tester.startGesture(origin, kind: kind);
+      await drag.moveBy(
+        const Offset(-60, -20),
+        timeStamp: const Duration(milliseconds: 180),
+      );
+      await tester.pump();
+      final dragged = tester.getCenter(current) - origin;
+      expect(dragged.dx, closeTo(-60, 1));
+      expect(dragged.dy, closeTo(0, 1));
+      expect(find.text(Strings.monthTitle(2, 2027)), findsOneWidget);
+      await drag.moveBy(
+        const Offset(-65, -10),
+        timeStamp: const Duration(milliseconds: 400),
+      );
+      await drag.up(timeStamp: const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.monthTitle(3, 2027)), findsOneWidget);
+
+      final next = find.byKey(const ValueKey('day-2027-03-10'));
+      final nextOrigin = tester.getCenter(next);
+      final reverse = await tester.startGesture(nextOrigin, kind: kind);
+      await reverse.moveBy(
+        const Offset(20, 60),
+        timeStamp: const Duration(milliseconds: 180),
+      );
+      await tester.pump();
+      final reverseDelta = tester.getCenter(next) - nextOrigin;
+      expect(reverseDelta.dx, closeTo(0, 1));
+      expect(reverseDelta.dy, closeTo(60, 1));
+      await reverse.moveBy(
+        const Offset(10, 65),
+        timeStamp: const Duration(milliseconds: 400),
+      );
+      await reverse.up(timeStamp: const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.monthTitle(2, 2027)), findsOneWidget);
+      expect(
+        tester.widget<MonthViewScreen>(find.byType(MonthViewScreen)).lunar,
+        isTrue,
+      );
+
+      await tester.fling(current, const Offset(0, -150), 900, deviceKind: kind);
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.monthTitle(3, 2027)), findsOneWidget);
+      await tester.fling(next, const Offset(150, 0), 900, deviceKind: kind);
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.monthTitle(2, 2027)), findsOneWidget);
+    });
+  }
+
+  testWidgets('thả khi vuốt ngắn và chậm → lưới trượt về', (tester) async {
+    setViewport(tester, const Size(390, 800));
+    await tester.pumpWidget(await testApp('/2027/02'));
+    await tester.pumpAndSettle();
+    final day = find.byKey(key(10));
+    final origin = tester.getCenter(day);
+    final drag = await tester.startGesture(origin);
+    await drag.moveBy(
+      const Offset(0, -28),
+      timeStamp: const Duration(milliseconds: 300),
+    );
+    await tester.pump();
+    expect(tester.getCenter(day).dy, lessThan(origin.dy));
+    await drag.moveBy(
+      const Offset(0, -5),
+      timeStamp: const Duration(milliseconds: 500),
+    );
+    await drag.up(timeStamp: const Duration(milliseconds: 650));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(day), origin);
+    expect(find.text(Strings.monthTitle(2, 2027)), findsOneWidget);
+    expect(find.byType(MonthNumberRoll), findsNothing);
+  });
+
+  testWidgets('nút ▶ cuộn thẳng số 12 đến 1 và giữ thao tác liên tiếp', (
+    tester,
+  ) async {
+    setViewport(tester, const Size(390, 800));
+    await tester.pumpWidget(await testApp('/2026/12'));
+    await tester.pumpAndSettle();
+    final day = find.byKey(const ValueKey('day-2026-12-10'));
+    final origin = tester.getCenter(day);
+    final next = find.byTooltip(Strings.nextMonth);
+    await tester.tap(next);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final roll = tester.widget<MonthNumberRoll>(find.byType(MonthNumberRoll));
+    expect(roll.from, (2026, 12));
+    expect(roll.to, (2027, 1));
+    expect(tester.getCenter(day).dx, lessThan(origin.dx));
+    expect(tester.getCenter(day).dy, closeTo(origin.dy, 1));
+
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.monthTitle(2, 2027)), findsOneWidget);
+    expect(find.byType(MonthNumberRoll), findsNothing);
   });
 
   testWidgets('tap ô 6/2 → DayDetail Tết; Quay lại → giữ tháng', (

@@ -98,7 +98,9 @@ abstract final class Strings {
   static const noLeapMonthThisYear = 'Năm này không có tháng nhuận';
 
   /// "Tháng 2/2027".
-  static String monthTitle(int month, int year) => 'Tháng $month/$year';
+  static const monthTitlePrefix = 'Tháng';
+  static String monthTitle(int month, int year) =>
+      '$monthTitlePrefix $month/$year';
 
   /// "Tháng Giêng Đinh Mùi" / "Tháng Sáu nhuận Ất Tỵ".
   static String lunarMonthTitle(int month, bool isLeap, String canChiYear) =>

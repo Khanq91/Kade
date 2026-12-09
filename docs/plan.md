@@ -187,7 +187,8 @@ Cache `(year, month)`; invalidate khi user events đổi hoặc remote config đ
 ### 3.3 Xem lịch
 ```
 MonthView
-  ├ vuốt / ◀ ▶ → tháng ±1
+  ├ kéo lưới trái/lên → tháng sau, phải/xuống → tháng trước
+  ├ ◀ ▶ → cùng hiệu ứng trượt lưới ngang và cuộn số tháng 3D
   ├ tap tiêu đề → picker tháng/năm dương
   ├ "Tháng âm" → picker tháng âm → nhảy tới tháng dương chứa mùng 1 âm
   ├ "Hôm nay" → về tháng hiện tại
@@ -412,6 +413,7 @@ onAppResume / onUserEventChanged / afterSync:
 
 ### Phase 5 — sau MVP
 20. Giao diện Android: nhóm lại Cài đặt, Depth khi push trang, dock Đầy đủ/Tinh gọn với thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu từ nút đổi chế độ. Verify: analyze, test app, build web và APK debug, test tay R.9.
+21. Chuyển tháng Android/Web: lưới bám theo thao tác kéo trên hai trục, số tháng cuộn 3D trong một dòng, nút ◀ ▶ dùng cùng hiệu ứng. Verify: analyze, test app, build Web và APK debug, test tay R.10.
 
 - iOS: WidgetKit (timeline 35 entry), App Group, giới hạn 64 pending notification, Sign in with Apple nếu Store bắt
 - Ngày tốt xấu chi tiết

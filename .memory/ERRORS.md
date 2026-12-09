@@ -233,3 +233,9 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Triệu chứng: `assembleDebug` chờ tải JAR, còn `--offline` báo thiếu artifact của Android Gradle Plugin, Kotlin và AndroidX trong cache.
 - Cách xử lý: lấy đúng bản artifact từ kho chính thức, tải theo vùng byte với file lớn, đối chiếu SHA-1 và dùng kho Maven tạm chỉ khi xác minh build offline. File AAR dùng tên và URL trong metadata Gradle của module. Cấu hình build và phiên bản dependency của repo không cần chỉnh.
 - Trạng thái: workaround
+
+## 2026-12-09 — E031 — Hai helper widget test đặt tên thiết bị con trỏ khác nhau
+- Bối cảnh: bước 21, kiểm tra kéo bằng chạm và chuột.
+- Triệu chứng: Flutter 3.44.5 không nhận tham số `kind:` trong `tester.fling`.
+- Cách xử lý: dùng `deviceKind:` cho `tester.fling` và `kind:` cho `tester.startGesture`.
+- Trạng thái: fixed

@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math' as math;
+
 import 'package:calendar_data/calendar_data.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +22,7 @@ import '../../data/month_provider.dart';
 import '../../data/settings_provider.dart';
 import '../../data/upcoming_provider.dart';
 import '../upcoming/upcoming_screen.dart';
+import 'month_number_roll.dart';
 import 'month_picker.dart';
 import 'today_card.dart';
 
@@ -26,7 +32,7 @@ const _monthHeaderHeight = 140.0;
 /// tháng. [lunar] (`?lunar=1`, D033): ◀ ▶ nhảy theo tháng âm. Layout theo
 /// bề rộng (plan §4.2): ≥ 1024 thêm panel phải (hero hôm nay + Sắp tới),
 /// 600–1023 Sắp tới dưới lưới. Phím: ← → đổi tháng, T hôm nay (plan §4.7).
-class MonthViewScreen extends ConsumerWidget {
+class MonthViewScreen extends ConsumerStatefulWidget {
   const MonthViewScreen({
     super.key,
     required this.year,
@@ -40,22 +46,185 @@ class MonthViewScreen extends ConsumerWidget {
   /// Đang duyệt theo tháng âm.
   final bool lunar;
 
-  void _goMonth(BuildContext context, int y, int m, {bool lunar = false}) =>
-      context.go(monthPath(y, m, lunar: lunar));
+  @override
+  ConsumerState<MonthViewScreen> createState() => _MonthViewScreenState();
+}
 
-  void _shift(BuildContext context, int delta) {
-    if (lunar) {
-      final (y, m) = shiftLunarMonth(year, month, delta);
-      _goMonth(context, y, m, lunar: true);
+class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progress;
+  final _queuedShifts = Queue<int>();
+  _MonthMove? _move;
+  Offset? _dragStart;
+  Axis? _dragAxis;
+  double _dragExtent = 0;
+  bool _settling = false;
+  double? _rollFrom;
+
+  int get year => widget.year;
+  int get month => widget.month;
+  bool get lunar => widget.lunar;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = AnimationController(vsync: this);
+  }
+
+  @override
+  void didUpdateWidget(MonthViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((year, month, lunar) ==
+        (oldWidget.year, oldWidget.month, oldWidget.lunar)) {
+      return;
+    }
+    final arrived =
+        _rollFrom != null &&
+        _move?.target == (year, month) &&
+        lunar == oldWidget.lunar;
+    _resetMotion(clearQueue: !arrived);
+    if (arrived && _queuedShifts.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startQueuedShift();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  void _resetMotion({required bool clearQueue}) {
+    _progress.value = 0;
+    _move = null;
+    _dragStart = null;
+    _dragAxis = null;
+    _rollFrom = null;
+    _settling = false;
+    if (clearQueue) _queuedShifts.clear();
+  }
+
+  void _goMonth(int y, int m, {bool lunar = false}) {
+    setState(() => _resetMotion(clearQueue: true));
+    context.go(monthPath(y, m, lunar: lunar));
+  }
+
+  _MonthMove? _adjacent(Axis axis, int delta) {
+    final solar = DateTime.utc(year, month + delta);
+    if (solar.year < 1 || solar.year > 9999) return null;
+    final target = lunar
+        ? shiftLunarMonth(year, month, delta)
+        : (solar.year, solar.month);
+    if (target.$1 < 1 || target.$1 > 9999 || target == (year, month)) {
+      return null;
+    }
+    return _MonthMove(axis: axis, delta: delta, target: target);
+  }
+
+  bool _shift(int delta) {
+    if (_settling || _dragStart != null) {
+      _queuedShifts.addLast(delta);
+      return true;
+    }
+    final move = _adjacent(Axis.horizontal, delta);
+    if (move == null) return false;
+    setState(() => _move = move);
+    unawaited(_settle(commit: true));
+    return true;
+  }
+
+  void _startQueuedShift() {
+    if (_settling || _dragStart != null) return;
+    while (_queuedShifts.isNotEmpty) {
+      if (_shift(_queuedShifts.removeFirst())) return;
+    }
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    if (_settling) return;
+    _dragStart = details.globalPosition;
+    _dragAxis = null;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, Size size) {
+    final start = _dragStart;
+    if (start == null) return;
+    final drag = details.globalPosition - start;
+    if (_dragAxis == null && drag.distance < kTouchSlop) return;
+    final axis = _dragAxis ??= drag.dx.abs() >= drag.dy.abs()
+        ? Axis.horizontal
+        : Axis.vertical;
+    final distance = axis == Axis.horizontal ? drag.dx : drag.dy;
+    _dragExtent = axis == Axis.horizontal ? size.width : size.height;
+    if (_dragExtent <= 0) return;
+
+    final delta = distance <= 0 ? 1 : -1;
+    if (_move?.delta != delta && distance != 0) {
+      setState(() => _move = _adjacent(axis, delta));
+    }
+    // Dành đoạn cuối cho lưới và số tháng cùng chốt sau khi nhả tay.
+    _progress.value = _move == null
+        ? 0
+        : (distance.abs() / _dragExtent).clamp(0.0, .95);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_dragStart == null) return;
+    final speed = _dragAxis == Axis.horizontal
+        ? details.velocity.pixelsPerSecond.dx
+        : details.velocity.pixelsPerSecond.dy;
+    final move = _move;
+    final distance = _progress.value * _dragExtent;
+    final commit =
+        move != null &&
+        (distance >= math.min(90, _dragExtent * .25) ||
+            (distance >= 24 && -speed * move.delta >= 500));
+    unawaited(_settle(commit: commit));
+  }
+
+  Future<void> _settle({required bool commit}) async {
+    _dragStart = null;
+    final move = _move;
+    if (move == null) {
+      _startQueuedShift();
+      return;
+    }
+    final start = _progress.value;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    setState(() {
+      _settling = true;
+      _rollFrom = commit ? start : null;
+    });
+    try {
+      if (!reduceMotion) {
+        final end = commit ? 1.0 : 0.0;
+        final milliseconds = math.max(140, (300 * (end - start).abs()).round());
+        await _progress
+            .animateTo(
+              end,
+              duration: Duration(milliseconds: milliseconds),
+              curve: Curves.easeOutCubic,
+            )
+            .orCancel;
+      }
+    } on TickerCanceled {
+      return;
+    }
+    if (!mounted) return;
+    if (commit) {
+      final (y, m) = move.target;
+      context.go(monthPath(y, m, lunar: lunar));
     } else {
-      final d = DateTime.utc(year, month + delta);
-      _goMonth(context, d.year, d.month);
+      setState(() => _resetMotion(clearQueue: false));
+      _startQueuedShift();
     }
   }
 
   Future<void> _pickSolar(BuildContext context) async {
     final r = await showSolarMonthPicker(context, year: year, month: month);
-    if (r != null && context.mounted) _goMonth(context, r.$1, r.$2);
+    if (r != null && context.mounted) _goMonth(r.$1, r.$2);
   }
 
   /// Chọn tháng âm → nhảy tới tháng dương chứa mùng 1 của tháng đó, bật
@@ -71,19 +240,19 @@ class MonthViewScreen extends ConsumerWidget {
     final solar = lunarToSolar(
       LunarDate(day: 1, month: r.month, year: r.year, isLeapMonth: r.isLeap),
     );
-    if (solar != null) _goMonth(context, solar.year, solar.month, lunar: true);
+    if (solar != null) _goMonth(solar.year, solar.month, lunar: true);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final data = ref.watch(monthProvider((year, month)));
     final today = ref.watch(todayProvider);
     final layout = layoutOf(MediaQuery.sizeOf(context).width);
     final lunarMonths = _lunarMonths(data);
+    final move = _move;
+    final preview = move == null ? null : ref.watch(monthProvider(move.target));
     final calendar = MonthCalendar(
-      data: data,
-      today: today,
-      onShift: (delta) => _shift(context, delta),
+      grid: _buildGrid(data, today, move, preview),
     );
     final Widget body = switch (layout) {
       AppLayout.wide => Row(
@@ -122,12 +291,10 @@ class MonthViewScreen extends ConsumerWidget {
     };
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _shift(context, -1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _shift(context, 1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _shift(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _shift(1),
         const SingleActivator(LogicalKeyboardKey.keyT): () =>
-            _goMonth(context, today.year, today.month),
+            _goMonth(today.year, today.month),
       },
       child: Focus(
         autofocus: true,
@@ -139,14 +306,14 @@ class MonthViewScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
                 child: _MonthHeader(
-                  monthTitle: Strings.monthTitle(month, year),
+                  monthTitle: _buildMonthTitle(context, move),
                   lunarMonths: lunarMonths,
                   onPickMonth: () => _pickSolar(context),
-                  onPrev: () => _shift(context, -1),
-                  onNext: () => _shift(context, 1),
+                  onPrev: () => _shift(-1),
+                  onNext: () => _shift(1),
                   lunarActive: lunar,
                   onToggleLunar: () => _pickLunar(context, data),
-                  onToday: () => _goMonth(context, today.year, today.month),
+                  onToday: () => _goMonth(today.year, today.month),
                 ),
               ),
             ),
@@ -163,6 +330,96 @@ class MonthViewScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _buildGrid(
+    MonthData data,
+    DateTime today,
+    _MonthMove? move,
+    MonthData? preview,
+  ) {
+    final current = RepaintBoundary(
+      child: _MonthGrid(data: data, today: today),
+    );
+    final next = preview == null
+        ? null
+        : RepaintBoundary(child: _MonthGrid(data: preview, today: today));
+    return LayoutBuilder(
+      builder: (_, constraints) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: _onDragStart,
+        onPanUpdate: (details) => _onDragUpdate(details, constraints.biggest),
+        onPanEnd: _onDragEnd,
+        onPanCancel: () {
+          if (_dragStart != null) unawaited(_settle(commit: false));
+        },
+        child: move == null || next == null
+            ? current
+            : ClipRect(
+                child: AnimatedBuilder(
+                  animation: _progress,
+                  builder: (_, _) => ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          FractionalTranslation(
+                            translation: move.offset(-_progress.value),
+                            child: current,
+                          ),
+                          FractionalTranslation(
+                            translation: move.offset(1 - _progress.value),
+                            child: next,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMonthTitle(BuildContext context, _MonthMove? move) {
+    final style = Theme.of(context).textTheme.headlineSmall;
+    final start = _rollFrom;
+    if (move == null ||
+        start == null ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return Text(
+        Strings.monthTitle(month, year),
+        textAlign: TextAlign.center,
+        style: style,
+      );
+    }
+    return AnimatedBuilder(
+      animation: _progress,
+      builder: (_, _) => MonthNumberRoll(
+        from: (year, month),
+        to: move.target,
+        direction: move.delta,
+        progress: ((_progress.value - start) / (1 - start)).clamp(0.0, 1.0),
+        style: style,
+      ),
+    );
+  }
+}
+
+class _MonthMove {
+  const _MonthMove({
+    required this.axis,
+    required this.delta,
+    required this.target,
+  });
+
+  final Axis axis;
+  final int delta;
+  final (int, int) target;
+
+  Offset offset(double progress) => axis == Axis.horizontal
+      ? Offset(delta * progress, 0)
+      : Offset(0, delta * progress);
 }
 
 /// Header màn Lịch tháng theo thiết kế mới (`.dc.html` §isMonth): nút tròn
@@ -184,7 +441,7 @@ class _MonthHeader extends StatelessWidget {
     required this.onToday,
   });
 
-  final String monthTitle;
+  final Widget monthTitle;
   final String lunarMonths;
   final VoidCallback onPickMonth;
   final VoidCallback onPrev;
@@ -215,11 +472,7 @@ class _MonthHeader extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      monthTitle,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
+                    monthTitle,
                     Text(
                       lunarMonths,
                       textAlign: TextAlign.center,
@@ -394,42 +647,27 @@ class _WebNotice extends ConsumerWidget {
 /// (◀ ▶ và dòng tháng âm chuyển lên `_MonthHeader` trong AppBar — Phase 1).
 /// Public để test tìm chú giải trong đúng phần này (panel Sắp tới nằm ngoài).
 class MonthCalendar extends StatelessWidget {
-  const MonthCalendar({
-    super.key,
-    required this.data,
-    required this.today,
-    required this.onShift,
-  });
+  const MonthCalendar({super.key, required this.grid});
 
-  final MonthData data;
-  final DateTime today;
-  final ValueChanged<int> onShift;
+  final Widget grid;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (v < -200) onShift(1);
-        if (v > 200) onShift(-1);
-      },
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              const _WeekdayHeader(),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: _MonthGrid(data: data, today: today),
-                ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            const SizedBox(height: 8),
+            const _WeekdayHeader(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: grid,
               ),
-              const _Legend(),
-            ],
-          ),
+            ),
+            const _Legend(),
+          ],
         ),
       ),
     );
