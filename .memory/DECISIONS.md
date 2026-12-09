@@ -350,3 +350,9 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: tăng app từ `1.0.5+11` lên `1.0.6+12`, commit trên `main`, push `main` và tag `v1.0.6+12`.
 - Lý do: đưa cách xử lý scroll tail và khoảng cuối Lịch tháng đã chốt vào bản kế tiếp; Android `versionCode` tăng tuần tự từ 11 lên 12.
 - Hệ quả: push `main` kích hoạt deploy Web; tag `v1.0.6+12` kích hoạt release APK + AAB.
+
+## 2026-12-09 — D057 — Nhóm Cài đặt, chuyển trang và dock Hôm nay trên Android
+- Bởi: user chốt hành vi trong chat, agent chọn cách tích hợp
+- Quyết định: Android chuyển Nhắc nhở vào đầu Sự kiện của tôi và gom Đồng bộ Google/Sao lưu trong Dữ liệu và đồng bộ. Dùng Depth cho trang push, chuyển tab từ mũi tên thẻ bằng slide. Hai kiểu dock Đầy đủ/Tinh gọn tự mở thẻ khi có mục hôm nay, lọc theo lớp đang bật và tính cả sự kiện cá nhân. Ghép Bộ màu/Xem trước, lấy chuyển động vòng lan và icon của Snipz Theme Switch khi đổi độ sáng thực tế, bỏ giọt rơi.
+- Lý do: giữ điều hướng và nội dung lịch dễ nhìn, tận dụng dữ liệu và các thao tác hiện có. Chụp một khung theme cũ để hé lộ theme mới mà vẫn giữ cùng cây route và trạng thái cuộn.
+- Hệ quả: thêm `dockStyle` trong box settings, mặc định Đầy đủ. Web giữ điều hướng/bố cục cũ. Không đổi schema sự kiện, không đổi luồng Google hay nhắc nhở.

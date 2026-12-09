@@ -9,6 +9,8 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'core/effects/kade_feedback.dart';
 import 'core/effects/particle_field.dart';
+import 'core/effects/theme_reveal.dart';
+import 'core/android_interface.dart';
 import 'core/env.dart';
 import 'core/router.dart';
 import 'core/strings.dart';
@@ -82,6 +84,7 @@ class KadeApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = router ?? appRouter;
+    final android = ref.watch(androidInterfaceProvider);
     final palette = kadePaletteById(ref.watch(themeIdProvider));
     final darkOverride = ref.watch(darkModeProvider);
     final graphicsMode = ref.watch(graphicsModeProvider);
@@ -106,14 +109,20 @@ class KadeApp extends ConsumerWidget {
             false => ThemeMode.light,
             null => ThemeMode.system,
           },
+          themeAnimationDuration: android
+              ? Duration.zero
+              : kThemeAnimationDuration,
           routerConfig: r,
           locale: const Locale('vi'),
           supportedLocales: const [Locale('vi')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          builder: (context, child) => _KadeBackdrop(
-            fancy: fancy,
-            child: KadeFeedbackHost(child: child ?? const SizedBox.shrink()),
-          ),
+          builder: (context, child) {
+            final scene = _KadeBackdrop(
+              fancy: fancy,
+              child: KadeFeedbackHost(child: child ?? const SizedBox.shrink()),
+            );
+            return android ? ThemeReveal(child: scene) : scene;
+          },
         ),
       ),
     );

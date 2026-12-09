@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lunar_core/lunar_core.dart';
 
+import '../../core/android_interface.dart';
 import '../../core/event_style.dart';
 import '../../core/formats.dart';
 import '../../core/router.dart';
@@ -28,7 +29,7 @@ class DayDetailScreen extends ConsumerWidget {
   /// là "mở từ trong app".
   void _shift(BuildContext context, int days) => context.pushReplacement(
     dayPath(date.add(Duration(days: days))),
-    extra: context.canPop() ? dayDetailFromApp : null,
+    extra: context.canPop() ? dayDetailReplacement : null,
   );
 
   /// Mở từ MonthView → pop; mở thẳng bằng URL → về tháng chứa ngày.
@@ -111,7 +112,8 @@ class DayDetailScreen extends ConsumerWidget {
                   children: [
                     _HeroCard(
                       weekday: weekdayName(date.weekday),
-                      dateLine: '${weekdayName(date.weekday)}, ${formatDate(date)}',
+                      dateLine:
+                          '${weekdayName(date.weekday)}, ${formatDate(date)}',
                       dayNum: '${date.day}',
                       monthYear: Strings.monthYearLong(date.month, date.year),
                       lunarShort: formatLunarShort(lunar),
@@ -120,6 +122,7 @@ class DayDetailScreen extends ConsumerWidget {
                         lunar.isLeapMonth,
                       ),
                       canChiYear: info.canChiYear,
+                      constrainLunarColumn: ref.watch(androidInterfaceProvider),
                     ),
                     if (cell.isOffDay) ...[
                       const SizedBox(height: 10),
@@ -132,9 +135,7 @@ class DayDetailScreen extends ConsumerWidget {
                           ),
                           decoration: BoxDecoration(
                             color: k?.off ?? scheme.errorContainer,
-                            borderRadius: BorderRadius.circular(
-                              kadePillRadius,
-                            ),
+                            borderRadius: BorderRadius.circular(kadePillRadius),
                           ),
                           child: Text(
                             Strings.offDay,
@@ -258,9 +259,8 @@ class DayDetailScreen extends ConsumerWidget {
                           ),
                         ),
                         _AddEventButton(
-                          onPressed: () => context.push(
-                            '/events/new?date=${isoDate(date)}',
-                          ),
+                          onPressed: () =>
+                              context.push('/events/new?date=${isoDate(date)}'),
                         ),
                       ],
                     ),
@@ -355,6 +355,7 @@ class _HeroCard extends StatelessWidget {
     required this.lunarShort,
     required this.lunarMonthName,
     required this.canChiYear,
+    required this.constrainLunarColumn,
   });
 
   final String weekday;
@@ -364,11 +365,45 @@ class _HeroCard extends StatelessWidget {
   final String lunarShort;
   final String lunarMonthName;
   final String canChiYear;
+  final bool constrainLunarColumn;
 
   @override
   Widget build(BuildContext context) {
     final k = Theme.of(context).extension<KadeColors>();
     final scheme = Theme.of(context).colorScheme;
+    final lunarColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          '${Strings.lunarLabel} $lunarShort · ${Strings.yearLabel} $canChiYear',
+          style: TextStyle(
+            fontFamily: kadeBodyFont,
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
+            letterSpacing: 0.7,
+            color: k?.acT ?? scheme.primary,
+          ),
+        ),
+        Text(
+          lunarShort,
+          style: TextStyle(
+            fontFamily: kadeDisplayFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 32,
+            color: k?.acT ?? scheme.primary,
+          ),
+        ),
+        Text(
+          lunarMonthName,
+          style: TextStyle(
+            fontFamily: kadeBodyFont,
+            fontWeight: FontWeight.w500,
+            fontSize: 12,
+            color: k?.mu ?? scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -414,39 +449,10 @@ class _HeroCard extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${Strings.lunarLabel} $lunarShort · ${Strings.yearLabel} $canChiYear',
-                style: TextStyle(
-                  fontFamily: kadeBodyFont,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                  letterSpacing: 0.7,
-                  color: k?.acT ?? scheme.primary,
-                ),
-              ),
-              Text(
-                lunarShort,
-                style: TextStyle(
-                  fontFamily: kadeDisplayFont,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 32,
-                  color: k?.acT ?? scheme.primary,
-                ),
-              ),
-              Text(
-                lunarMonthName,
-                style: TextStyle(
-                  fontFamily: kadeBodyFont,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                  color: k?.mu ?? scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+          if (constrainLunarColumn)
+            Flexible(flex: 2, child: lunarColumn)
+          else
+            lunarColumn,
         ],
       ),
     );

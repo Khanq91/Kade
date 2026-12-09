@@ -132,6 +132,7 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
 | 19 | Hiệu ứng UI từ Snipz + mức đồ họa Bình thường/Xịn xò | 🧪 (analyze, 136 test, web + APK pass; chờ test tay R.8) |
+| 20 | Cài đặt Android, Depth, dock Đầy đủ/Tinh gọn và Theme Reveal | 🧪 (analyze, 139 test, web release + APK debug pass; chờ test tay R.9) |
 
 ### Redesign UI — theo REDESIGN_PLAN.md (song song với Phase 5+ sau MVP)
 | Phase | Nội dung | Trạng thái |
@@ -216,3 +217,5 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 - 2026-09-28 — phase5-step19 — phát hành `1.0.5+11` (D054): push `main` + tag `v1.0.5+11`; Actions build/deploy Web và release Android success; Pages HTTP 200; Release có `kade-v1.0.5+11.apk` + `.aab` — 0f03197
 
 2026-09-28 — phase5-step19 — phát hành `v1.0.6+12`: push `main` + tag; Actions build/deploy Web và release Android success; Pages HTTP 200; Release có APK + AAB — 70475b2
+
+- 2026-12-09 — phase5-step20 — nhóm lại Cài đặt Android, Depth khi push, dock tự mở thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu khi đổi chế độ (D057); analyze sạch, 139 test pass, web release và APK debug pass, test tay R.9.

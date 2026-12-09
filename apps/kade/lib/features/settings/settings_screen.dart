@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/android_interface.dart';
 import '../../core/breakpoints.dart';
 import '../../core/env.dart';
 import '../../core/effects/kade_feedback.dart';
@@ -12,7 +13,6 @@ import '../../core/theme/kade_palette.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
 import '../../data/models/sync_envelope.dart';
-import '../../data/reminder_scheduler.dart';
 import '../../data/remote/remote_config.dart';
 import '../../data/remote/remote_config_provider.dart';
 import '../../data/settings_provider.dart';
@@ -22,6 +22,7 @@ import '../../data/sync/sync_provider.dart';
 import '../../data/user_events_provider.dart';
 import '../../platform/file_io.dart';
 import '../../platform/sign_in_button.dart';
+import 'reminder_settings.dart';
 import 'theme_screen.dart';
 
 /// Màn Cài đặt (plan §5.1): Sự kiện của tôi, Đồng bộ Google (bước 11), Sao
@@ -50,6 +51,7 @@ class _RemoteConfigSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final android = ref.watch(androidInterfaceProvider);
     final years = state.overrides.years.keys.toList()..sort();
     final colors = Theme.of(context).extension<KadeColors>()!;
     final selected = ref.watch(themeIdProvider);
@@ -86,11 +88,17 @@ class _RemoteConfigSection extends ConsumerWidget {
                     '${kadePaletteById(selected).name} · $mode · $graphics',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ThemeScreen(),
-                    ),
-                  ),
+                  onTap: () {
+                    if (android) {
+                      context.push('/settings/appearance');
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ThemeScreen(),
+                        ),
+                      );
+                    }
+                  },
                 ),
                 ListTile(
                   leading: CircleAvatar(
@@ -102,18 +110,31 @@ class _RemoteConfigSection extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/events'),
                 ),
+                if (android)
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: colors.ac1,
+                      child: Icon(Icons.storage_outlined, color: colors.acT),
+                    ),
+                    title: const Text(Strings.dataSyncTitle),
+                    subtitle: const Text(Strings.dataSyncHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/settings/data'),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
             // Nhắc nhở chỉ có trên Android (plan §4.6: web không nhắc).
-            if (!ref.watch(platformIsWebProvider)) ...[
-              const _SettingsCard(children: [_RemindSection()]),
+            if (!android) ...[
+              if (!ref.watch(platformIsWebProvider)) ...[
+                const _SettingsCard(children: [ReminderSettings()]),
+                const SizedBox(height: 8),
+              ],
+              const _SettingsCard(children: [_SyncSection()]),
+              const SizedBox(height: 8),
+              const _SettingsCard(children: [_BackupSection()]),
               const SizedBox(height: 8),
             ],
-            const _SettingsCard(children: [_SyncSection()]),
-            const SizedBox(height: 8),
-            const _SettingsCard(children: [_BackupSection()]),
-            const SizedBox(height: 8),
             _SettingsCard(
               children: [
                 const ListTile(
@@ -198,6 +219,34 @@ class _RemoteConfigSection extends ConsumerWidget {
   }
 }
 
+class DataSyncScreen extends StatelessWidget {
+  const DataSyncScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(
+        onPressed: () =>
+            context.canPop() ? context.pop() : context.go('/settings'),
+      ),
+      title: const Text(Strings.dataSyncTitle),
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: const [
+            _SettingsCard(children: [_SyncSection()]),
+            SizedBox(height: 8),
+            _SettingsCard(children: [_BackupSection()]),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({required this.children});
 
@@ -229,56 +278,6 @@ class _SettingsCard extends StatelessWidget {
           children: children,
         ),
       ),
-    );
-  }
-}
-
-/// Mục "Nhắc nhở" (plan §5.1, bước 16): "Nhắc lễ trước N ngày" (0 = không).
-/// Chọn > 0 → xin quyền thông báo ngay lúc đó (plan §5.4).
-class _RemindSection extends ConsumerWidget {
-  const _RemindSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final days = ref.watch(holidayRemindDaysProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const ListTile(
-          title: Text(Strings.remindSection),
-          subtitle: Text(Strings.remindHint),
-        ),
-        ListTile(
-          leading: const Icon(Icons.notifications_outlined),
-          title: const Text(Strings.remindHolidayLabel),
-          trailing: DropdownButton<int>(
-            key: const ValueKey('remind-holiday'),
-            value: days,
-            items: [
-              for (final o in HolidayRemindDaysNotifier.options)
-                DropdownMenuItem(
-                  value: o,
-                  child: Text(
-                    o == 0 ? Strings.remindNone : Strings.remindDaysBefore(o),
-                  ),
-                ),
-            ],
-            onChanged: (v) => v == null ? null : _set(context, ref, v),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _set(BuildContext context, WidgetRef ref, int days) async {
-    await ref.read(holidayRemindDaysProvider.notifier).set(days);
-    if (days == 0 || !context.mounted) return;
-    final ok = await ref.read(reminderSchedulerProvider).requestPermission();
-    if (ok || !context.mounted) return;
-    showKadeNotice(
-      context,
-      Strings.notificationsDenied,
-      kind: KadeNoticeKind.warning,
     );
   }
 }

@@ -46,12 +46,16 @@ class TabPillGlide extends StatelessWidget {
     required this.tabs,
     required this.index,
     required this.onChanged,
+    this.onChangedAt,
+    this.animateIcons = false,
   }) : assert(tabs.length > 0),
        assert(index >= 0 && index < tabs.length);
 
   final List<TabPillGlideOption> tabs;
   final int index;
   final ValueChanged<int> onChanged;
+  final void Function(int index, Offset center)? onChangedAt;
+  final bool animateIcons;
 
   static const double _framePadding = 5;
   static const double _gap = 4;
@@ -173,45 +177,86 @@ class TabPillGlide extends StatelessWidget {
         width: width,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(kadePillRadius),
-            onTap: () => onChanged(tabIndex),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: _horizontalPadding,
-                vertical: _verticalPadding,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (tab.icon != null) ...[
-                    Icon(
-                      tab.icon,
-                      size: _iconSize,
-                      color: selected ? colors.on : colors.mu,
+          child: Builder(
+            builder: (buttonContext) => InkWell(
+              borderRadius: BorderRadius.circular(kadePillRadius),
+              onTap: () {
+                final withCenter = onChangedAt;
+                final renderBox = buttonContext.findRenderObject();
+                if (withCenter != null &&
+                    renderBox is RenderBox &&
+                    renderBox.hasSize) {
+                  withCenter(
+                    tabIndex,
+                    renderBox.localToGlobal(renderBox.size.center(Offset.zero)),
+                  );
+                } else {
+                  onChanged(tabIndex);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _horizontalPadding,
+                  vertical: _verticalPadding,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (tab.icon != null) ...[
+                      _icon(tab.icon!, selected, labelDuration, colors),
+                      const SizedBox(width: _iconGap),
+                    ],
+                    Flexible(
+                      child: AnimatedDefaultTextStyle(
+                        duration: labelDuration,
+                        curve: Curves.ease,
+                        style: textStyle.copyWith(
+                          color: selected ? colors.on : colors.tx,
+                        ),
+                        child: Text(
+                          tab.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: _iconGap),
                   ],
-                  Flexible(
-                    child: AnimatedDefaultTextStyle(
-                      duration: labelDuration,
-                      curve: Curves.ease,
-                      style: textStyle.copyWith(
-                        color: selected ? colors.on : colors.tx,
-                      ),
-                      child: Text(
-                        tab.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        softWrap: false,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _icon(
+    IconData icon,
+    bool selected,
+    Duration duration,
+    KadeColors colors,
+  ) {
+    final glyph = Icon(
+      icon,
+      size: _iconSize,
+      color: selected ? colors.on : colors.mu,
+    );
+    if (!animateIcons || icon == Icons.brightness_auto_outlined) return glyph;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: selected ? 1 : 0),
+      duration: duration == Duration.zero
+          ? duration
+          : const Duration(milliseconds: 450),
+      curve: Curves.easeOutCubic,
+      child: glyph,
+      builder: (context, t, child) => Transform.rotate(
+        angle:
+            (icon == Icons.wb_sunny_outlined ? 1 : -1) * math.pi / 2 * (1 - t),
+        child: Transform.scale(
+          scale: .75 + .25 * t,
+          child: Opacity(opacity: .72 + .28 * t, child: child),
         ),
       ),
     );

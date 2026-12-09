@@ -18,5 +18,25 @@ AppLayout layoutOf(double width) => width >= wideBreakpoint
 /// Khoảng cuộn cuối để đưa nội dung lên trên floating nav ở layout compact.
 double compactNavigationScrollPadding(BuildContext context) =>
     layoutOf(MediaQuery.sizeOf(context).width) == AppLayout.compact
-    ? 96 + MediaQuery.viewPaddingOf(context).bottom
+    ? 96 +
+          MediaQuery.viewPaddingOf(context).bottom +
+          (DockContentInset.maybeOf(context)?.extra ?? 0)
     : 0;
+
+/// Khoảng dành thêm cho thẻ Hôm nay đang mở phía trên thanh điều hướng.
+class DockContentInset extends InheritedWidget {
+  const DockContentInset({
+    required this.extra,
+    required super.child,
+    super.key,
+  });
+
+  final double extra;
+
+  static DockContentInset? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DockContentInset>();
+
+  @override
+  bool updateShouldNotify(DockContentInset oldWidget) =>
+      extra != oldWidget.extra;
+}

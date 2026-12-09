@@ -48,6 +48,23 @@ class UpcomingDay {
   DateTime get date => cell.date;
 }
 
+/// Các mục đang diễn ra trong ô lịch, theo lớp hiển thị đang bật.
+/// Khi có [previous], chỉ lấy mục bắt đầu trong ngày này.
+List<UpcomingItem> visibleDayItems(
+  DayCell cell,
+  Set<EventLayer> layers, {
+  DayCell? previous,
+}) => [
+  for (final e in cell.appEvents)
+    if (layers.contains(layerOfKind(e.kind)) &&
+        !(previous?.appEvents.contains(e) ?? false))
+      UpcomingItem(date: cell.date, appEvent: e),
+  if (layers.contains(EventLayer.personal))
+    for (final e in cell.userEvents)
+      if (!(previous?.userEvents.any((x) => x.id == e.id) ?? false))
+        UpcomingItem(date: cell.date, userEvent: e),
+];
+
 /// Ngày có sự kiện trong [upcomingWindowDays] ngày tới, theo lớp đang bật.
 final upcomingProvider = Provider<List<UpcomingDay>>((ref) {
   final today = ref.watch(todayProvider);
@@ -58,17 +75,11 @@ final upcomingProvider = Provider<List<UpcomingDay>>((ref) {
   for (var i = 0; i < upcomingWindowDays; i++) {
     final d = today.add(Duration(days: i));
     final cell = cellOf(d);
-    final prev = cellOf(d.subtract(const Duration(days: 1)));
-    final items = <UpcomingItem>[
-      for (final e in cell.appEvents)
-        if (layers.contains(layerOfKind(e.kind)) &&
-            (i == 0 || !prev.appEvents.contains(e)))
-          UpcomingItem(date: d, appEvent: e),
-      if (layers.contains(EventLayer.personal))
-        for (final e in cell.userEvents)
-          if (i == 0 || !prev.userEvents.any((x) => x.id == e.id))
-            UpcomingItem(date: d, userEvent: e),
-    ];
+    final items = visibleDayItems(
+      cell,
+      layers,
+      previous: i == 0 ? null : cellOf(d.subtract(const Duration(days: 1))),
+    );
     if (items.isNotEmpty) {
       result.add(UpcomingDay(cell: cell, daysFromToday: i, items: items));
     }

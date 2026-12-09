@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/android_interface.dart';
 import '../../core/breakpoints.dart';
+import '../../core/effects/theme_reveal.dart';
 import '../../core/strings.dart';
 import '../../core/theme/kade_palette.dart';
 import '../../core/theme/kade_theme.dart';
@@ -29,8 +32,133 @@ class ThemeScreen extends ConsumerWidget {
         darkOverride ??
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
 
+    final android = ref.watch(androidInterfaceProvider);
+    final sectionStyle = text.labelSmall?.copyWith(color: colors.mu);
+    final platformDark =
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final mode = ref.read(darkModeProvider.notifier);
+
+    bool? modeAt(int index) => switch (index) {
+      0 => false,
+      1 => true,
+      _ => null,
+    };
+
+    final palette = <Widget>[
+      Text(
+        Strings.themePaletteLabel.toUpperCase(),
+        style: text.labelSmall?.copyWith(color: colors.mu),
+      ),
+      const SizedBox(height: 8),
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: kadePalettes.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.12,
+        ),
+        itemBuilder: (context, i) {
+          final palette = kadePalettes[i];
+          final selected = palette.id == selectedId;
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: palette.name,
+            child: Material(
+              color: colors.sf,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: selected ? colors.ac : colors.line,
+                  width: selected ? 1.5 : 1,
+                ),
+              ),
+              child: InkWell(
+                key: ValueKey('theme-${palette.id}'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => ref.read(themeIdProvider.notifier).set(palette.id),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: isDark ? palette.dark.bg : palette.light.bg,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.line),
+                      ),
+                      child: Center(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircleAvatar(
+                              radius: 8,
+                              backgroundColor: isDark
+                                  ? palette.dark.ac
+                                  : palette.light.ac,
+                            ),
+                            const SizedBox(width: 3),
+                            CircleAvatar(
+                              radius: 4,
+                              backgroundColor: isDark
+                                  ? palette.dark.b
+                                  : palette.light.b,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      palette.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.tx,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ];
+    final preview = <Widget>[
+      Text(
+        Strings.themePreview.toUpperCase(),
+        style: text.labelSmall?.copyWith(color: colors.mu),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          for (final day in [10, 11, 12, 13])
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: day == 13 ? 0 : 4),
+                child: _PreviewDay(day: day, colors: colors),
+              ),
+            ),
+        ],
+      ),
+    ];
+
     return Scaffold(
-      appBar: AppBar(title: const Text(Strings.themeTitle)),
+      appBar: AppBar(
+        leading: android
+            ? BackButton(
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/settings'),
+              )
+            : null,
+        title: const Text(Strings.themeTitle),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
@@ -39,96 +167,26 @@ class ThemeScreen extends ConsumerWidget {
               18,
               18,
               18,
-              18 + compactNavigationScrollPadding(context),
+              18 + (android ? 0 : compactNavigationScrollPadding(context)),
             ),
             children: [
-              Text(
-                Strings.themePaletteLabel.toUpperCase(),
-                style: text.labelSmall?.copyWith(color: colors.mu),
-              ),
-              const SizedBox(height: 8),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: kadePalettes.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.12,
-                ),
-                itemBuilder: (context, i) {
-                  final palette = kadePalettes[i];
-                  final selected = palette.id == selectedId;
-                  return Semantics(
-                    button: true,
-                    selected: selected,
-                    label: palette.name,
-                    child: Material(
-                      color: colors.sf,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: selected ? colors.ac : colors.line,
-                          width: selected ? 1.5 : 1,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: ValueKey('theme-${palette.id}'),
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () =>
-                            ref.read(themeIdProvider.notifier).set(palette.id),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? palette.dark.bg
-                                    : palette.light.bg,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: colors.line),
-                              ),
-                              child: Center(
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 8,
-                                      backgroundColor: isDark
-                                          ? palette.dark.ac
-                                          : palette.light.ac,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    CircleAvatar(
-                                      radius: 4,
-                                      backgroundColor: isDark
-                                          ? palette.dark.b
-                                          : palette.light.b,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            Text(
-                              palette.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colors.tx,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+              if (android)
+                Card(
+                  key: const ValueKey('palette-preview-card'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...palette,
+                        const SizedBox(height: 14),
+                        ...preview,
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                )
+              else
+                ...palette,
               const SizedBox(height: 16),
               Text(
                 Strings.themeModeLabel.toUpperCase(),
@@ -152,12 +210,24 @@ class ThemeScreen extends ConsumerWidget {
                   ),
                 ],
                 index: darkModeIndex,
-                onChanged: (index) =>
-                    ref.read(darkModeProvider.notifier).set(switch (index) {
-                      0 => false,
-                      1 => true,
-                      _ => null,
-                    }),
+                onChanged: (index) => mode.set(modeAt(index)),
+                animateIcons: android,
+                onChangedAt: !android
+                    ? null
+                    : (index, center) {
+                        final next = modeAt(index);
+                        if (ref.read(darkModeProvider) == next) return;
+                        if ((next ?? platformDark) ==
+                            (ref.read(darkModeProvider) ?? platformDark)) {
+                          mode.set(next);
+                        } else {
+                          ThemeReveal.change(
+                            context,
+                            center,
+                            () => mode.set(next),
+                          );
+                        }
+                      },
               ),
               const SizedBox(height: 14),
               Text(
@@ -182,23 +252,34 @@ class ThemeScreen extends ConsumerWidget {
                     .read(graphicsModeProvider.notifier)
                     .set(index == 0 ? GraphicsMode.normal : GraphicsMode.fancy),
               ),
-              const SizedBox(height: 14),
-              Text(
-                Strings.themePreview.toUpperCase(),
-                style: text.labelSmall?.copyWith(color: colors.mu),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final day in [10, 11, 12, 13])
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: day == 13 ? 0 : 4),
-                        child: _PreviewDay(day: day, colors: colors),
-                      ),
+              if (android) ...[
+                const SizedBox(height: 14),
+                Text(
+                  Strings.navigationStyle.toUpperCase(),
+                  style: sectionStyle,
+                ),
+                const SizedBox(height: 8),
+                TabPillGlide(
+                  key: const ValueKey('dock-style-control'),
+                  tabs: const [
+                    TabPillGlideOption(
+                      label: Strings.navigationFull,
+                      icon: Icons.view_day_outlined,
                     ),
-                ],
-              ),
+                    TabPillGlideOption(
+                      label: Strings.navigationCompact,
+                      icon: Icons.more_horiz,
+                    ),
+                  ],
+                  index: ref.watch(dockStyleProvider) == DockStyle.full ? 0 : 1,
+                  onChanged: (index) => ref
+                      .read(dockStyleProvider.notifier)
+                      .set(DockStyle.values[index]),
+                ),
+              ] else ...[
+                const SizedBox(height: 14),
+                ...preview,
+              ],
             ],
           ),
         ),

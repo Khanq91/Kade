@@ -221,3 +221,15 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Nguyên nhân: font FlutterTest rộng 1em/ký tự (cùng E018); pump có duration đầu tiên mới dựng widget sau pop nên animation bắt đầu ở cuối pump đó.
 - Cách xử lý: bọc label bằng `Flexible`, một dòng ellipsis; test undo gọi `pump()` để dựng rồi `pump(600ms)` để animation settle.
 - Trạng thái: fixed
+
+## 2026-12-09 — E029 — Widget test mở thẻ Hôm nay trên màn 360 px
+- Bối cảnh: bước 20, test mở Chi tiết hôm nay từ dock và tháo cây giao diện khi chưa đổi theme.
+- Triệu chứng: tiêu đề lịch âm dài tràn ngang trong Chi tiết ngày với font test, controller của Theme Reveal tạo ticker lúc dispose nếu hiệu ứng chưa chạy. `tester.pageBack()` tìm sai tooltip trên locale tiếng Việt.
+- Cách xử lý: cho cột âm trên Android co giãn, khởi tạo controller trong `initState` và mô phỏng back hệ thống qua binding trong test.
+- Trạng thái: fixed
+
+## 2026-12-09 — E030 — Gradle tải dependency Android quá chậm
+- Bối cảnh: bước 20, build APK debug với các plugin Android đã có trong dự án.
+- Triệu chứng: `assembleDebug` chờ tải JAR, còn `--offline` báo thiếu artifact của Android Gradle Plugin, Kotlin và AndroidX trong cache.
+- Cách xử lý: lấy đúng bản artifact từ kho chính thức, tải theo vùng byte với file lớn, đối chiếu SHA-1 và dùng kho Maven tạm chỉ khi xác minh build offline. File AAR dùng tên và URL trong metadata Gradle của module. Cấu hình build và phiên bản dependency của repo không cần chỉnh.
+- Trạng thái: workaround

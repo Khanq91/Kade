@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:kade/core/router.dart';
+import 'package:kade/core/android_interface.dart';
 import 'package:kade/data/local/user_event_repository.dart';
 import 'package:kade/data/reminders.dart';
 import 'package:kade/data/remote/remote_config.dart';
@@ -309,6 +310,7 @@ Future<List<Override>> testOverrides({
   DateTime? today,
   DateTime Function()? clock,
   bool? isWeb,
+  bool androidInterface = false,
   Notifications? notifications,
   HomeWidgets? homeWidgets,
 }) async => [
@@ -327,6 +329,7 @@ Future<List<Override>> testOverrides({
   if (today != null) todayProvider.overrideWithValue(today),
   if (clock != null) clockProvider.overrideWithValue(clock),
   if (isWeb != null) platformIsWebProvider.overrideWithValue(isWeb),
+  androidInterfaceProvider.overrideWithValue(androidInterface),
   homeWidgetsProvider.overrideWithValue(homeWidgets ?? FakeHomeWidgets()),
   notificationsProvider.overrideWithValue(notifications ?? FakeNotifications()),
 ];
@@ -343,6 +346,7 @@ Future<Widget> testApp(
   DateTime? today,
   DateTime Function()? clock,
   bool? isWeb,
+  bool androidInterface = false,
   Notifications? notifications,
   HomeWidgets? homeWidgets,
 }) async => ProviderScope(
@@ -356,10 +360,16 @@ Future<Widget> testApp(
     today: today,
     clock: clock,
     isWeb: isWeb,
+    androidInterface: androidInterface,
     notifications: notifications,
     homeWidgets: homeWidgets,
   ),
-  child: KadeApp(router: createRouter(initialLocation: initialLocation)),
+  child: KadeApp(
+    router: createRouter(
+      initialLocation: initialLocation,
+      androidInterface: androidInterface,
+    ),
+  ),
 );
 
 /// Giả lập nền tảng báo đổi trạng thái vòng đời (paused/resumed…) qua kênh

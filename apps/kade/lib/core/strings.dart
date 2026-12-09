@@ -191,6 +191,13 @@ abstract final class Strings {
   static const graphicsNormal = 'Bình thường';
   static const graphicsFancy = 'Xịn xò';
   static const themePreview = 'Xem trước';
+  static const navigationStyle = 'Kiểu thanh điều hướng';
+  static const navigationFull = 'Đầy đủ';
+  static const navigationCompact = 'Tinh gọn';
+  static const dataSyncTitle = 'Dữ liệu và đồng bộ';
+  static const dataSyncHint = 'Đồng bộ Google và sao lưu sự kiện';
+  static const openUpcoming = 'Mở Sắp tới';
+  static String todayDockCount(int count) => '$count sự kiện hôm nay';
   static const remoteConfigSection = 'Lịch nghỉ bù theo năm';
   static const remoteConfigHint =
       'Ngày nghỉ thêm / làm bù do Nhà nước công bố từng năm, tải từ Google Sheet.';

@@ -10,12 +10,16 @@ import '../features/converter/converter_screen.dart';
 import '../features/day_detail/day_detail_screen.dart';
 import '../features/month_view/month_view_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/theme_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/upcoming/upcoming_screen.dart';
 import '../features/user_events/user_event_form_screen.dart';
 import '../features/user_events/user_events_screen.dart';
+import 'android_interface.dart';
 import 'breakpoints.dart';
+import 'effects/depth_page_transition.dart';
 import 'formats.dart';
+import 'theme/kade_theme_extension.dart';
 
 /// `/2027/02`, hoặc `/2027/02?lunar=1` khi duyệt theo tháng âm.
 String monthPath(int year, int month, {bool lunar = false}) =>
@@ -27,6 +31,7 @@ String dayPath(DateTime d) => '/d/${isoDate(d)}';
 /// `extra` khi mở DayDetail từ trong app: cho phép hiện dạng dialog (≥ 1024).
 /// Mở thẳng URL không có extra → trang riêng.
 const dayDetailFromApp = 'from-app';
+const dayDetailReplacement = 'replace-day';
 
 /// Mở chi tiết ngày [date] từ trong app (push, giữ stack về tháng).
 void openDay(BuildContext context, DateTime date) =>
@@ -58,8 +63,55 @@ class DialogPage<T> extends Page<T> {
 }
 
 /// Tạo router; [initialLocation] để test mở thẳng một route.
-GoRouter createRouter({String? initialLocation}) {
+GoRouter createRouter({String? initialLocation, bool? androidInterface}) {
+  final android = androidInterface ?? isKadeAndroid;
   final rootKey = GlobalKey<NavigatorState>();
+
+  Page<void> fullPage(
+    GoRouterState state,
+    Widget child, {
+    bool animate = true,
+  }) {
+    return android
+        ? _depthPage(state, child, animate: animate, coverBackground: true)
+        : MaterialPage<void>(key: state.pageKey, child: child);
+  }
+
+  final branches = [
+    StatefulShellBranch(
+      initialLocation: _currentMonthPath(),
+      routes: [
+        GoRoute(
+          path: '/:year/:month',
+          redirect: (_, state) =>
+              _parseMonth(state) == null ? _currentMonthPath() : null,
+          builder: (_, state) {
+            final (y, m) = _parseMonth(state)!;
+            return MonthViewScreen(
+              year: y,
+              month: m,
+              lunar: state.uri.queryParameters['lunar'] == '1',
+            );
+          },
+        ),
+      ],
+    ),
+    StatefulShellBranch(
+      routes: [
+        GoRoute(path: '/upcoming', builder: (_, _) => const UpcomingScreen()),
+      ],
+    ),
+    StatefulShellBranch(
+      routes: [
+        GoRoute(path: '/convert', builder: (_, _) => const ConverterScreen()),
+      ],
+    ),
+    StatefulShellBranch(
+      routes: [
+        GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      ],
+    ),
+  ];
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: initialLocation,
@@ -76,12 +128,14 @@ GoRouter createRouter({String? initialLocation}) {
         pageBuilder: (context, state) {
           final date = parseIsoDate(state.pathParameters['date']!)!;
           final asDialog =
-              state.extra == dayDetailFromApp &&
+              (state.extra == dayDetailFromApp ||
+                  state.extra == dayDetailReplacement) &&
               layoutOf(MediaQuery.sizeOf(context).width) == AppLayout.wide;
           if (!asDialog) {
-            return MaterialPage(
-              key: state.pageKey,
-              child: DayDetailScreen(date: date),
+            return fullPage(
+              state,
+              DayDetailScreen(date: date),
+              animate: state.extra == dayDetailFromApp,
             );
           }
           return DialogPage(
@@ -99,80 +153,86 @@ GoRouter createRouter({String? initialLocation}) {
           );
         },
       ),
+      if (android) ...[
+        GoRoute(
+          path: '/settings/appearance',
+          parentNavigatorKey: rootKey,
+          pageBuilder: (_, state) => fullPage(state, const ThemeScreen()),
+        ),
+        GoRoute(
+          path: '/settings/data',
+          parentNavigatorKey: rootKey,
+          pageBuilder: (_, state) => fullPage(state, const DataSyncScreen()),
+        ),
+      ],
       // Sự kiện cá nhân (bước 7): danh sách, tạo mới (`?date=YYYY-MM-DD` điền
       // sẵn), sửa theo id. Đều là trang gốc đè lên shell.
       GoRoute(
         path: '/events',
         parentNavigatorKey: rootKey,
-        builder: (_, _) => const UserEventsScreen(),
+        pageBuilder: (_, state) => fullPage(state, const UserEventsScreen()),
         routes: [
           GoRoute(
             path: 'new',
             parentNavigatorKey: rootKey,
-            builder: (_, state) => UserEventFormScreen(
-              initialDate: parseIsoDate(
-                state.uri.queryParameters['date'] ?? '',
+            pageBuilder: (_, state) => fullPage(
+              state,
+              UserEventFormScreen(
+                initialDate: parseIsoDate(
+                  state.uri.queryParameters['date'] ?? '',
+                ),
               ),
             ),
           ),
           GoRoute(
             path: ':id',
             parentNavigatorKey: rootKey,
-            builder: (_, state) =>
-                UserEventEditScreen(id: state.pathParameters['id']!),
+            pageBuilder: (_, state) => fullPage(
+              state,
+              UserEventEditScreen(id: state.pathParameters['id']!),
+            ),
           ),
         ],
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => AppShell(shell: shell),
-        branches: [
-          StatefulShellBranch(
-            initialLocation: _currentMonthPath(),
-            routes: [
-              GoRoute(
-                path: '/:year/:month',
-                redirect: (_, state) =>
-                    _parseMonth(state) == null ? _currentMonthPath() : null,
-                builder: (_, state) {
-                  final (y, m) = _parseMonth(state)!;
-                  return MonthViewScreen(
-                    year: y,
-                    month: m,
-                    lunar: state.uri.queryParameters['lunar'] == '1',
-                  );
-                },
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/upcoming',
-                builder: (_, _) => const UpcomingScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/convert',
-                builder: (_, _) => const ConverterScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (_, _) => const SettingsScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
+      if (android)
+        StatefulShellRoute(
+          branches: branches,
+          navigatorContainerBuilder: (_, shell, children) =>
+              AndroidTabViewport(index: shell.currentIndex, children: children),
+          pageBuilder: (_, state, shell) =>
+              _depthPage(state, AppShell(shell: shell), animate: false),
+        )
+      else
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => AppShell(shell: shell),
+          branches: branches,
+        ),
     ],
   );
 }
+
+Page<void> _depthPage(
+  GoRouterState state,
+  Widget child, {
+  required bool animate,
+  bool coverBackground = false,
+}) => CustomTransitionPage<void>(
+  key: state.pageKey,
+  child: child,
+  transitionDuration: animate
+      ? const Duration(milliseconds: 450)
+      : Duration.zero,
+  reverseTransitionDuration: const Duration(milliseconds: 350),
+  transitionsBuilder: (context, animation, secondary, child) =>
+      DepthPageTransition(
+        animation: animation,
+        secondaryAnimation: secondary,
+        foregroundBackground: coverBackground
+            ? Theme.of(context).extension<KadeColors>()!.bg
+            : null,
+        child: child,
+      ),
+);
 
 /// Router của app thật (tạo một lần).
 final appRouter = createRouter();

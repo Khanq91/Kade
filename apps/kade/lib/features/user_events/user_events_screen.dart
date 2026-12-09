@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/android_interface.dart';
 import '../../core/event_style.dart';
 import '../../core/formats.dart';
 import '../../core/strings.dart';
 import '../../core/theme/kade_theme_extension.dart';
 import '../../data/user_events_provider.dart';
+import '../settings/reminder_settings.dart';
 
 /// Danh sách sự kiện cá nhân (`/events`, mở từ Cài đặt → "Sự kiện của tôi").
 class UserEventsScreen extends ConsumerWidget {
@@ -16,6 +18,7 @@ class UserEventsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final events = ref.watch(activeUserEventsProvider);
     final colors = Theme.of(context).extension<KadeColors>()!;
+    final showReminders = ref.watch(androidInterfaceProvider);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -26,16 +29,27 @@ class UserEventsScreen extends ConsumerWidget {
         ),
         title: const Text(Strings.myEvents),
       ),
-      body: events.isEmpty
+      body: events.isEmpty && !showReminders
           ? const Center(child: Text(Strings.noUserEvents))
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-                  itemCount: events.length,
+                  itemCount: events.length + (showReminders ? 1 : 0),
                   itemBuilder: (context, i) {
-                    final e = events[i];
+                    if (showReminders && i == 0) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Card(child: ReminderSettings()),
+                          const SizedBox(height: 12),
+                          if (events.isEmpty)
+                            const Center(child: Text(Strings.noUserEvents)),
+                        ],
+                      );
+                    }
+                    final e = events[i - (showReminders ? 1 : 0)];
                     return Card(
                       color: colors.sf,
                       elevation: 1,

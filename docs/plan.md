@@ -411,6 +411,8 @@ onAppResume / onUserEventChanged / afterSync:
 18. Release keystore + SHA-1 + Play listing → verify: §5.7 mục 5
 
 ### Phase 5 — sau MVP
+20. Giao diện Android: nhóm lại Cài đặt, Depth khi push trang, dock Đầy đủ/Tinh gọn với thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu từ nút đổi chế độ. Verify: analyze, test app, build web và APK debug, test tay R.9.
+
 - iOS: WidgetKit (timeline 35 entry), App Group, giới hạn 64 pending notification, Sign in with Apple nếu Store bắt
 - Ngày tốt xấu chi tiết
 - Chia sẻ ô ngày thành ảnh

@@ -136,6 +136,26 @@ final graphicsModeProvider =
     );
 
 /// Box `settings` (đã mở) — override trong `main()`; test dùng box in-memory.
+enum DockStyle { full, compact }
+
+class DockStyleNotifier extends Notifier<DockStyle> {
+  static const key = 'dockStyle';
+
+  @override
+  DockStyle build() => ref.watch(settingsBoxProvider).get(key) == 'compact'
+      ? DockStyle.compact
+      : DockStyle.full;
+
+  Future<void> set(DockStyle style) async {
+    state = style;
+    await ref.read(settingsBoxProvider).put(key, style.name);
+  }
+}
+
+final dockStyleProvider = NotifierProvider<DockStyleNotifier, DockStyle>(
+  DockStyleNotifier.new,
+);
+
 final settingsBoxProvider = Provider<Box<dynamic>>(
   (ref) => throw UnimplementedError(
     'settingsBoxProvider phải được override trong ProviderScope',
