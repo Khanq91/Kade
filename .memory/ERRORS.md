@@ -239,3 +239,9 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Triệu chứng: Flutter 3.44.5 không nhận tham số `kind:` trong `tester.fling`.
 - Cách xử lý: dùng `deviceKind:` cho `tester.fling` và `kind:` cho `tester.startGesture`.
 - Trạng thái: fixed
+
+## 2026-12-09 — E032 — Windows dùng code page mặc định khi truyền script Bash từ Python
+- Bối cảnh: bước 22, mô phỏng workflow với Git Bash trên Windows.
+- Triệu chứng: `subprocess` không mã hóa được tiếng Việt trong shell script bằng CP1252.
+- Cách xử lý: dùng `encoding="utf-8"` khi gửi nội dung shell từ YAML vào `bash -n`.
+- Trạng thái: fixed

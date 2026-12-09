@@ -66,6 +66,7 @@ Sanity ngoài: `docs/reference/README.md`.
 | 4.3 | Sync 2 chiều với web (như 2.5–2.7) | ⬜ | ⬜ |
 | 4.4 | Release (bước 18, sau `setup-google.md` phần D): (a) `flutter build apk --release --dart-define-from-file=../../dart_defines.json` — log KHÔNG có "Signing with debug keys"; `keytool -printcert -jarfile …app-release.apk` → SHA1 = keystore D.3. (b) Gỡ bản debug, cài `app-release.apk` → Cài đặt → "Đồng bộ với Google" → đăng nhập được, "Đã cấp quyền Google Drive", "Đồng bộ ngay" OK (cần OAuth client "Kade Android release"). (c) Cài từ Play Internal testing → đăng nhập được (cần OAuth client "Kade Android play" với SHA-1 App signing key; thiếu → `clientConfigurationError`). (d) Widget + thông báo trên bản release như 4.1/4.2. (e) `https://khanq91.github.io/Kade/privacy.html` mở được (sau bước 15) | — | ⬜ |
 | 4.5 | Giao diện → Theo hệ thống, bật Dark theme hệ thống → app và widget dùng palette tối tương ứng, số ngày nghỉ đỏ nhạt. Chọn ép Sáng/Tối trong app → widget dùng đúng lựa chọn đó sau khi cập nhật. | — | ⬜ |
+| 4.6 | Phát hành tự động (bước 22). Push `main` → Actions `release-android` xanh → Releases có tag mới trỏ đúng commit, kèm APK và AAB. Phiên bản trong APK khớp tag. Tải APK và cài lên máy thử. Chạy lại đúng lượt Actions thì vẫn dùng cùng tag. | — | ⬜ |
 
 ## Redesign UI — so với `plan/new-ui/screenshot/`
 | Mục | Kiểm tra | Web | Android |

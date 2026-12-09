@@ -414,6 +414,7 @@ onAppResume / onUserEventChanged / afterSync:
 ### Phase 5 — sau MVP
 20. Giao diện Android: nhóm lại Cài đặt, Depth khi push trang, dock Đầy đủ/Tinh gọn với thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu từ nút đổi chế độ. Verify: analyze, test app, build web và APK debug, test tay R.9.
 21. Chuyển tháng Android/Web: lưới bám theo thao tác kéo trên hai trục, số tháng cuộn 3D trong một dòng, nút ◀ ▶ dùng cùng hiệu ứng. Verify: analyze, test app, build Web và APK debug, test tay R.10.
+22. Khi push `main`, tính phiên bản từ tag và `pubspec.yaml`, build Android, tạo tag tại commit và đính APK/AAB vào GitHub Releases. Xác minh cách chọn phiên bản và cập nhật tag, chạy kiểm tra Flutter và quan sát lượt phát hành thật trên Actions.
 
 - iOS: WidgetKit (timeline 35 entry), App Group, giới hạn 64 pending notification, Sign in with Apple nếu Store bắt
 - Ngày tốt xấu chi tiết

@@ -362,3 +362,9 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: khóa theo trục chính mỗi lượt kéo. Kéo trái/lên sang tháng sau, phải/xuống về tháng trước. Chốt theo quãng kéo hoặc vận tốc, kéo ngắn thì trả lưới về. Nút ◀ ▶ dùng lượt trượt ngang cùng hiệu ứng số tháng.
 - Lý do: coi cả lưới là một khối và chỉ dựng thêm lưới tháng kề khi cần. Khi chốt, cuộn hai mặt số cũ/mới trong một dòng theo Drum Clock và đổi năm cùng mặt số khi qua năm mới.
 - Hệ quả: URL vẫn là trạng thái tháng được chốt sau chuyển động. Dùng lại quy tắc duyệt tháng âm, giữ hàng ngày trong tuần và phần còn lại của trang ở ngoài vùng trượt. Với giảm chuyển động, chốt trực tiếp khi nhả tay hoặc bấm nút.
+
+## 2026-12-09 — D059 — Push main tự tạo Android Release
+- Bởi: user yêu cầu tự phát hành khi push main, agent chọn cách tính phiên bản và phát hành
+- Quyết định: `release-android` xếp các lượt phát hành cùng hàng đợi. Dùng `pubspec.yaml` và tag hiện có để tính phiên bản; Flutter nhận `--build-name` và `--build-number`. Tạo tag tại commit đã build sau khi có APK/AAB.
+- Lý do: release dùng đúng phiên bản nhúng trong app, mỗi lượt có tag riêng và chạy lại cùng commit dùng lại tag đó.
+- Hệ quả: cập nhật D038. Push tag thủ công giữ luồng phát hành, chạy tay trên nhánh tạo artifact, giữ cách ký hiện tại. Workflow không tự sửa `pubspec.yaml` hoặc tạo commit trên `main`.

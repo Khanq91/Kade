@@ -134,6 +134,7 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 | 19 | Hiệu ứng UI từ Snipz + mức đồ họa Bình thường/Xịn xò | 🧪 (analyze, 136 test, web + APK pass; chờ test tay R.8) |
 | 20 | Cài đặt Android, Depth, dock Đầy đủ/Tinh gọn và Theme Reveal | 🧪 (analyze, 139 test, web release + APK debug pass; chờ test tay R.9) |
 | 21 | Kéo lưới lịch theo hai trục và cuộn số tháng 3D trên Android/Web | 🧪 (analyze, 143 test, web release + APK debug pass; chờ test tay R.10) |
+| 22 | Phát hành APK/AAB tự động khi push `main` | 🧪 (mô phỏng tag, analyze, 143 test, Web release + APK debug pass; test 4.6) |
 
 ### Redesign UI — theo REDESIGN_PLAN.md (song song với Phase 5+ sau MVP)
 | Phase | Nội dung | Trạng thái |
@@ -221,3 +222,4 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 
 - 2026-12-09 — phase5-step20 — nhóm lại Cài đặt Android, Depth khi push, dock tự mở thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu khi đổi chế độ (D057); analyze sạch, 139 test pass, web release và APK debug pass, test tay R.9.
 - 2026-12-09 — phase5-step21 — lưới bám theo vuốt ngang/dọc và cuộn số tháng 3D một dòng, nút ◀ ▶ dùng cùng hiệu ứng (D058); analyze sạch, 143 test pass, Web release và APK debug pass, test tay R.10.
+- 2026-12-09 — phase5-step22 — `release-android` chọn phiên bản và tự phát hành APK/AAB khi push `main` (D059); qua mô phỏng phiên bản đầu, chạy lại, va chạm tag và chạy tay, analyze sạch, 143 test, Web release và APK debug pass, test 4.6.

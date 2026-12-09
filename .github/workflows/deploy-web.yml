@@ -62,7 +62,7 @@ jobs:
       - run: cp docs/privacy.html apps/kade/build/web/privacy.html
 
       # Build Android on every push too. This is a debug APK for CI validation;
-      # signed release APK/AAB remains in release-android.yml on tags v*.
+      # signed release APK/AAB is built by release-android.yml on main and tags v*.
       - name: Build Android debug APK
         working-directory: apps/kade
         run: >

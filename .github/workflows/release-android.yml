@@ -1,24 +1,91 @@
-# Release Android lên GitHub Releases (bước 18, D038): push tag `v*` (hoặc Run
-# workflow) → test → build APK + AAB ký release → đính vào Release của tag.
+# Push main tự phát hành Android. Push tag v* vẫn phát hành theo tag đã chọn.
+# Chạy tay trên một nhánh chỉ tạo artifact.
 # Secrets (docs/setup-google.md D.8): KADE_KEYSTORE_BASE64, KADE_KEYSTORE_PASSWORD,
 # KADE_KEY_ALIAS, KADE_KEY_PASSWORD, KADE_CONFIG_URL, KADE_WEB_CLIENT_ID.
-# Thiếu keystore → vẫn build nhưng ký debug (không dùng bản đó để phát hành).
 name: release-android
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+
+concurrency:
+  group: android-release
+  queue: max
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Chọn phiên bản Android
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+
+          def parse_tag(tag):
+              match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?", tag)
+              if match:
+                  major, minor, patch, build = match.groups()
+                  return (int(major), int(minor), int(patch)), int(build or 0)
+              return None
+
+          def git_tags(*args):
+              return subprocess.check_output(
+                  ["git", "tag", "--list", "v*", *args], text=True
+              ).splitlines()
+
+          pubspec = Path("apps/kade/pubspec.yaml").read_text(encoding="utf-8")
+          base = re.search(r"^version:[ \t]*(\d+\.\d+\.\d+)\+(\d+)\s*$", pubspec, re.M)
+          if not base:
+              raise SystemExit("Expected version: x.y.z+n in apps/kade/pubspec.yaml")
+          version = tuple(map(int, base[1].split(".")))
+          build = int(base[2])
+          release_tag = ""
+          ref_name = os.environ["GITHUB_REF_NAME"]
+
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              release_tag = ref_name
+              if parsed := parse_tag(ref_name):
+                  tag_version, tag_build = parsed
+                  if tag_build:
+                      version, build = tag_version, tag_build
+          elif os.environ["GITHUB_EVENT_NAME"] == "push" and ref_name == "main":
+              existing = [
+                  (parsed[1], parsed[0], tag)
+                  for tag in git_tags("--points-at", "HEAD")
+                  if (parsed := parse_tag(tag)) and parsed[1]
+              ]
+              if existing:
+                  build, version, release_tag = max(existing)
+              else:
+                  releases = [parsed for tag in git_tags() if (parsed := parse_tag(tag))]
+                  latest = max((name for name, _ in releases), default=version)
+                  if releases and version <= latest:
+                      version = (latest[0], latest[1], latest[2] + 1)
+                  build = max(build, max((n for _, n in releases), default=0) + 1)
+                  release_tag = f"v{'.'.join(map(str, version))}+{build}"
+
+          label = release_tag.replace("/", "-") if release_tag else f"manual-{os.environ['GITHUB_RUN_NUMBER']}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"build_name={'.'.join(map(str, version))}", file=output)
+              print(f"build_number={build}", file=output)
+              print(f"tag={release_tag}", file=output)
+              print(f"label={label}", file=output)
+          PY
 
       - uses: actions/setup-java@v4
         with:
@@ -60,35 +127,63 @@ jobs:
 
       - name: Build APK + AAB
         working-directory: apps/kade
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          KADE_CONFIG_URL: ${{ secrets.KADE_CONFIG_URL }}
+          KADE_WEB_CLIENT_ID: ${{ secrets.KADE_WEB_CLIENT_ID }}
         run: |
-          flutter build apk --release \
-            --dart-define=KADE_CONFIG_URL=${{ secrets.KADE_CONFIG_URL }} \
-            --dart-define=KADE_WEB_CLIENT_ID=${{ secrets.KADE_WEB_CLIENT_ID }}
-          flutter build appbundle --release \
-            --dart-define=KADE_CONFIG_URL=${{ secrets.KADE_CONFIG_URL }} \
-            --dart-define=KADE_WEB_CLIENT_ID=${{ secrets.KADE_WEB_CLIENT_ID }}
+          args=(
+            --release
+            --build-name="$BUILD_NAME"
+            --build-number="$BUILD_NUMBER"
+            --dart-define=KADE_CONFIG_URL="$KADE_CONFIG_URL"
+            --dart-define=KADE_WEB_CLIENT_ID="$KADE_WEB_CLIENT_ID"
+          )
+          flutter build apk "${args[@]}"
+          flutter build appbundle "${args[@]}"
 
-      # Tên file theo tag (hoặc "manual-<run>" khi Run workflow).
       - name: Đặt tên file
-        id: name
+        env:
+          LABEL: ${{ steps.version.outputs.label }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then v="${{ github.ref_name }}"; else v="manual-${{ github.run_number }}"; fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
           mkdir -p out
-          cp apps/kade/build/app/outputs/flutter-apk/app-release.apk "out/kade-$v.apk"
-          cp apps/kade/build/app/outputs/bundle/release/app-release.aab "out/kade-$v.aab"
-          ls -la out
+          cp apps/kade/build/app/outputs/flutter-apk/app-release.apk "out/kade-$LABEL.apk"
+          cp apps/kade/build/app/outputs/bundle/release/app-release.aab "out/kade-$LABEL.aab"
 
-      # Luôn giữ artifact (kể cả chạy tay không có tag).
       - uses: actions/upload-artifact@v4
         with:
-          name: kade-${{ steps.name.outputs.version }}
+          name: kade-${{ steps.version.outputs.label }}
           path: out/*
+          if-no-files-found: error
 
-      # Có tag → tạo GitHub Release và đính APK + AAB.
-      - if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+      # GITHUB_TOKEN đẩy tag nên GitHub không chạy lại workflow vì lần push này.
+      - name: Tạo tag tại commit đã build
+        if: steps.version.outputs.tag != '' && github.ref_type == 'branch'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git fetch --tags origin
+          ref="refs/tags/$RELEASE_TAG"
+          if target=$(git rev-parse --verify --quiet "$ref^{commit}"); then
+            if [ "$target" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::Tag $RELEASE_TAG đang trỏ tới một commit khác."
+              exit 1
+            fi
+          else
+            git tag "$RELEASE_TAG" HEAD
+          fi
+          git push origin "$ref"
+
+      - name: Phát hành APK và AAB
+        if: steps.version.outputs.tag != ''
+        uses: softprops/action-gh-release@v3
         with:
-          name: Kade ${{ github.ref_name }}
-          files: out/*
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Kade ${{ steps.version.outputs.tag }}
+          files: |
+            out/*.apk
+            out/*.aab
+          fail_on_unmatched_files: true
+          overwrite_files: false
           generate_release_notes: true
