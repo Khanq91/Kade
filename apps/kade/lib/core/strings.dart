@@ -200,6 +200,8 @@ abstract final class Strings {
   static const dataSyncHint = 'Đồng bộ Google và sao lưu sự kiện';
   static const openUpcoming = 'Mở Sắp tới';
   static String todayDockCount(int count) => '$count sự kiện hôm nay';
+  static const todayDockHide = 'Ẩn thẻ Hôm nay';
+  static const todayDockShow = 'Mở thẻ Hôm nay';
   static const remoteConfigSection = 'Lịch nghỉ bù theo năm';
   static const remoteConfigHint =
       'Ngày nghỉ thêm / làm bù do Nhà nước công bố từng năm, tải từ Google Sheet.';

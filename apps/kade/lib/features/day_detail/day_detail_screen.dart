@@ -13,23 +13,32 @@ import '../../core/strings.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
 import '../../data/month_provider.dart';
+import 'dock_day_transition.dart';
 
 /// Chi tiết một ngày (plan §3.4). Sự kiện cá nhân + "+ Thêm sự kiện": bước 7.
 /// [asDialog]: đang nằm trong dialog (≥ 1024, bước 14) → nút Đóng thay Quay
 /// lại. Esc đóng (plan §4.7).
 class DayDetailScreen extends ConsumerWidget {
-  const DayDetailScreen({super.key, required this.date, this.asDialog = false});
+  const DayDetailScreen({
+    super.key,
+    required this.date,
+    this.asDialog = false,
+    this.dockEntrance,
+  });
 
   /// Ngày dương, 0h UTC.
   final DateTime date;
 
   final bool asDialog;
+  final DockDayEntrance? dockEntrance;
 
   /// Đổi ngày ±1 giữ nguyên cách hiện (dialog/trang) — có gì bên dưới thì vẫn
   /// là "mở từ trong app".
   void _shift(BuildContext context, int days) => context.pushReplacement(
     dayPath(date.add(Duration(days: days))),
-    extra: context.canPop() ? dayDetailReplacement : null,
+    extra: context.canPop()
+        ? (dockEntrance?.replacement ?? dayDetailReplacement)
+        : null,
   );
 
   /// Mở từ MonthView → pop; mở thẳng bằng URL → về tháng chứa ngày.
@@ -108,6 +117,11 @@ class DayDetailScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 child: ListView(
+                  physics: dockEntrance == null
+                      ? null
+                      : const AlwaysScrollableScrollPhysics(
+                          parent: ClampingScrollPhysics(),
+                        ),
                   padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
                   children: [
                     _HeroCard(

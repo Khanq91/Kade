@@ -135,6 +135,7 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 | 20 | Cài đặt Android, Depth, dock Đầy đủ/Tinh gọn và Theme Reveal | 🧪 (analyze, 139 test, web release + APK debug pass; chờ test tay R.9) |
 | 21 | Kéo lưới lịch theo hai trục và cuộn số tháng 3D trên Android/Web | 🧪 (analyze, 143 test, web release + APK debug pass; chờ test tay R.10) |
 | 22 | Phát hành APK/AAB tự động khi push `main` | 🧪 (mô phỏng tag, analyze, 143 test, Web release + APK debug pass; test 4.6) |
+| 23 | Tương tác thẻ Hôm nay trên dock Android | 🧪 (analyze, 148 test, Web release + APK debug pass; chờ test tay R.11) |
 
 ### Redesign UI — theo REDESIGN_PLAN.md (song song với Phase 5+ sau MVP)
 | Phase | Nội dung | Trạng thái |
@@ -224,3 +225,4 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 - 2026-12-09 — phase5-step21 — lưới bám theo vuốt ngang/dọc và cuộn số tháng 3D một dòng, nút ◀ ▶ dùng cùng hiệu ứng (D058); analyze sạch, 143 test pass, Web release và APK debug pass, test tay R.10.
 - 2026-12-09 — phase5-step22 — `release-android` chọn phiên bản và tự phát hành APK/AAB khi push `main` (D059); qua mô phỏng phiên bản đầu, chạy lại, va chạm tag và chạy tay, analyze sạch, 143 test, Web release và APK debug pass, test 4.6.
 - 2026-12-10 — phase4-step17 — chỉnh widget 2×2/4×2 sát mẫu 4c, giữ palette app và tối đa 3 sự kiện theo chiều cao. Sửa gạch chân trên thanh Hoàn tác và thông báo trượt (D060). Analyze sạch, 144 test, Web release và APK debug pass. Chờ test tay R.7/R.8.
+- 2026-12-10 — phase5-step23 — màu avatar theo sự kiện, thu/mở thẻ trong phiên, bỏ lớp xám và ripple, cử chỉ Muzicz trên Tinh gọn và kéo đóng Chi tiết mở từ dock (D061). Analyze sạch, 148 test, Web release và APK debug pass. Chờ test tay R.11.

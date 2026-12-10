@@ -374,3 +374,9 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: đĩa ngày dương lấn ra góc, widget 4×2 chia cột 44/56 và xếp các hàng sự kiện từ trên. Android 12 trở lên chọn 1–3 hàng bằng layout RemoteViews theo chiều cao. Android cũ dùng chiều cao tối thiểu launcher báo và cập nhật khi resize. Host thông báo lấy kiểu chữ từ theme.
 - Lý do: giữ các tỷ lệ và khoảng cách chính của mẫu, đồng thời dành chỗ cho hai dòng của mỗi sự kiện theo cỡ chữ hệ thống. Một kiểu chữ ở host bao phủ cả thanh Hoàn tác và thông báo trượt.
 - Hệ quả: giữ dữ liệu ngày, quy tắc lọc, nội dung can chi / sự kiện hôm nay và palette Sáng/Tối hiện có. Bổ sung kiểm tra hồi quy chữ thông báo và ca test tay resize widget.
+
+## 2026-12-10 — D061 — Tương tác thẻ Hôm nay trên dock Android
+- Bởi: user chốt hành vi và màu avatar, agent chọn cách tích hợp.
+- Quyết định: cả hai kiểu dock lấy màu gốc theo loại lễ hoặc màu đã chọn cho sự kiện cá nhân hằng năm/một lần. Nút thu/mở nằm ở giữa phía trên dock và lưu trạng thái trong phiên. Bỏ highlight khi nhấn và ripple trên nội dung thẻ. Riêng Tinh gọn co/nảy khi nhấn, vuốt vòng các mục và trượt ngang khi đổi tab.
+- Lý do: kéo lên ở Tinh gọn cho xem trước cùng trang Chi tiết. Khi mở từ dock ở cả hai kiểu, kéo xuống từ tiêu đề hoặc quá đầu danh sách để quay về dock, giữ thao tác cuộn và đổi ngày trong Chi tiết.
+- Hệ quả: router giữ nguồn mở từ dock khi đổi ngày trong Chi tiết. Trạng thái thu thẻ sống trong ProviderScope, không ghi Hive. Điều hướng Web giữ luồng hiện có.

@@ -258,3 +258,9 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Triệu chứng: Gradle online chờ kết nối tải dependency. Offline chỉ với cache Gradle báo thiếu AndroidX và Kotlin.
 - Cách xử lý: dùng `assembleDebug --offline` với init script và artifact đã xác minh ở `apps/kade/build/kade-google-maven`. APK debug build thành công.
 - Trạng thái: workaround
+
+## 2026-12-10 — E029 (cập nhật) — Khởi tạo ticker của dock trước khi dispose
+- Bối cảnh: bước 23, bộ test Android chuyển kiểu dock và tháo dock Đầy đủ khi chưa kéo.
+- Triệu chứng: controller `late final` chưa dùng tạo ticker ngay trong `dispose`, Flutter báo lookup ancestor đã deactivated.
+- Cách xử lý: tạo controller kéo thẻ, co dock và xem trước Chi tiết trong `initState`.
+- Trạng thái: fixed

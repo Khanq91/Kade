@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/converter/converter_screen.dart';
 import '../features/day_detail/day_detail_screen.dart';
+import '../features/day_detail/dock_day_transition.dart';
 import '../features/month_view/month_view_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/theme_screen.dart';
@@ -36,6 +37,13 @@ const dayDetailReplacement = 'replace-day';
 /// Mở chi tiết ngày [date] từ trong app (push, giữ stack về tháng).
 void openDay(BuildContext context, DateTime date) =>
     context.push(dayPath(date), extra: dayDetailFromApp);
+
+/// Mở chi tiết hôm nay từ dock với hình học và thao tác đóng riêng.
+void openDockDay(
+  BuildContext context,
+  DateTime date,
+  DockDayEntrance entrance,
+) => context.push(dayPath(date), extra: entrance);
 
 String _currentMonthPath() {
   final n = DateTime.now();
@@ -127,6 +135,15 @@ GoRouter createRouter({String? initialLocation, bool? androidInterface}) {
             : null,
         pageBuilder: (context, state) {
           final date = parseIsoDate(state.pathParameters['date']!)!;
+          final extra = state.extra;
+          if (android && extra is DockDayEntrance) {
+            return DockDayPage(
+              key: state.pageKey,
+              entrance: extra,
+              reduceMotion: MediaQuery.disableAnimationsOf(context),
+              child: DayDetailScreen(date: date, dockEntrance: extra),
+            );
+          }
           final asDialog =
               (state.extra == dayDetailFromApp ||
                   state.extra == dayDetailReplacement) &&

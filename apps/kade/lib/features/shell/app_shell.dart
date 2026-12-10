@@ -11,6 +11,8 @@ import '../../core/theme/kade_theme_extension.dart';
 import '../../data/month_provider.dart';
 import '../../data/settings_provider.dart';
 import '../../data/upcoming_provider.dart';
+import '../day_detail/day_detail_screen.dart';
+import '../day_detail/dock_day_transition.dart';
 import 'muzicz_dock.dart';
 import 'snap_rail_navigation_bar.dart';
 
@@ -26,9 +28,21 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
+// Sống theo ProviderScope của app, kể cả khi điều hướng dựng lại shell.
+final _todayDockHidden = NotifierProvider<_TodayDockHidden, bool>(
+  _TodayDockHidden.new,
+);
+
+class _TodayDockHidden extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}
+
 class _AppShellState extends ConsumerState<AppShell> {
   StatefulNavigationShell get shell => widget.shell;
-  int? _slideFrom;
+  (int, int)? _tabSlide;
 
   static const List<KadeNavigationItem> _items = [
     (
@@ -53,22 +67,23 @@ class _AppShellState extends ConsumerState<AppShell> {
     ),
   ];
 
-  void _select(int i) {
-    _slideFrom = null;
-    shell.goBranch(i, initialLocation: i == shell.currentIndex);
+  void _select(int i, {bool slide = false}) {
+    final current = shell.currentIndex;
+    _tabSlide =
+        slide && i != current && !MediaQuery.disableAnimationsOf(context)
+        ? (current, i)
+        : null;
+    shell.goBranch(i, initialLocation: i == current);
   }
 
   void _openUpcoming() {
     if (shell.currentIndex == 1) return;
-    _slideFrom = MediaQuery.disableAnimationsOf(context)
-        ? null
-        : shell.currentIndex;
-    shell.goBranch(1);
+    _select(1, slide: true);
   }
 
-  bool _takeUpcomingSlide(int from, int to) {
-    final slide = _slideFrom == from && to == 1;
-    _slideFrom = null;
+  bool _takeTabSlide(int from, int to) {
+    final slide = _tabSlide == (from, to);
+    _tabSlide = null;
     return slide;
   }
 
@@ -130,21 +145,28 @@ class _AppShellState extends ConsumerState<AppShell> {
       final compact = ref.watch(dockStyleProvider) == DockStyle.compact;
       final cell = ref.watch(dayCellProvider(ref.watch(todayProvider)));
       final items = visibleDayItems(cell, ref.watch(layersProvider));
+      final hidden = ref.watch(_todayDockHidden);
+      final expanded = items.isNotEmpty && !hidden;
       final reduceMotion = MediaQuery.disableAnimationsOf(context);
       final cardHeight = TodayDockCard.heightOf(context);
       final gap = compact ? 0.0 : 4.0;
       final card = items.isEmpty
           ? null
-          : TodayDockCard(
-              cell: cell,
-              items: items,
-              glass: fancy,
-              useSurface: !compact,
-              onOpenDay: () => openDay(context, cell.date),
-              onOpenUpcoming: _openUpcoming,
+          : DockDayLauncher(
+              draggable: compact && expanded,
+              onOpen: (entrance) => openDockDay(context, cell.date, entrance),
+              previewBuilder: (_) => DayDetailScreen(date: cell.date),
+              builder: (context, open) => TodayDockCard(
+                cell: cell,
+                items: items,
+                glass: fancy,
+                compact: compact,
+                onOpenDay: open,
+                onOpenUpcoming: _openUpcoming,
+              ),
             );
       return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: card == null ? 0 : 1),
+        tween: Tween(begin: 0, end: expanded ? 1 : 0),
         duration: reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 320),
@@ -154,30 +176,40 @@ class _AppShellState extends ConsumerState<AppShell> {
           final extra = (cardHeight + gap) * progress;
           final slot = SizedBox(
             height: extra,
-            child: child == null || extra == 0
+            child: child == null
                 ? null
-                : ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.bottomCenter,
-                      minHeight: cardHeight + gap,
-                      maxHeight: cardHeight + gap,
-                      child: Opacity(
-                        opacity: progress,
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: gap),
-                          child: child,
+                : Offstage(
+                    offstage: extra == 0,
+                    child: IgnorePointer(
+                      ignoring: !expanded,
+                      child: ExcludeSemantics(
+                        excluding: !expanded,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.topCenter,
+                            minHeight: cardHeight + gap,
+                            maxHeight: cardHeight + gap,
+                            child: Opacity(
+                              opacity: progress,
+                              child: Padding(
+                                padding: EdgeInsets.only(bottom: gap),
+                                child: child,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
           );
-          final bar = compact
+          final dock = compact
               ? MuziczCompactBar(
                   items: _items,
                   index: shell.currentIndex,
-                  onSelected: _select,
+                  onSelected: (i) => _select(i, slide: true),
                   glass: fancy,
                   expansion: progress,
+                  expanded: expanded,
                   today: slot,
                 )
               : Column(
@@ -191,7 +223,25 @@ class _AppShellState extends ConsumerState<AppShell> {
                     bottomBar,
                   ],
                 );
-          return _scaffold(fancy, colors, bar, extra: extra);
+          final hasItems = items.isNotEmpty;
+          final bar = hasItems
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TodayDockToggle(
+                      expanded: expanded,
+                      onPressed: ref.read(_todayDockHidden.notifier).toggle,
+                    ),
+                    dock,
+                  ],
+                )
+              : dock;
+          return _scaffold(
+            fancy,
+            colors,
+            bar,
+            extra: extra + (hasItems ? TodayDockToggle.height : 0),
+          );
         },
       );
     }
@@ -235,7 +285,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   );
 }
 
-/// Các tab vẫn giữ Navigator riêng. Chỉ mũi tên trên thẻ Hôm nay chạy slide.
+/// Giữ Navigator riêng và trượt theo thứ tự tab khi dock yêu cầu.
 class AndroidTabViewport extends StatefulWidget {
   const AndroidTabViewport({
     super.key,
@@ -265,7 +315,7 @@ class _AndroidTabViewportState extends State<AndroidTabViewport>
     if (widget.index == oldWidget.index) return;
     final appShell = context.findAncestorStateOfType<_AppShellState>();
     final animate =
-        appShell?._takeUpcomingSlide(oldWidget.index, widget.index) ?? false;
+        appShell?._takeTabSlide(oldWidget.index, widget.index) ?? false;
     _previous = animate ? oldWidget.index : null;
     if (animate) {
       _slide.forward(from: 0);
