@@ -3,8 +3,12 @@ package vn.kade.kade
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -33,13 +37,68 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     val colors = widgetColors(context, json)
     val todayIso = LocalDate.now().toString()
     val index = days.indexOfFirst { it.date == todayIso }
-    for (id in appWidgetIds) {
+
+    fun render(eventLimit: Int): RemoteViews {
       val views = RemoteViews(context.packageName, layout)
       applyColors(views, colors)
       if (index < 0) renderEmpty(context, views, colors)
-      else renderDay(context, views, days, index, colors)
+      else renderDay(context, views, days, index, colors, eventLimit)
+      return views
+    }
+
+    for (id in appWidgetIds) {
+      val views = if (wide && index >= 0) {
+        wideViews(context, appWidgetManager.getAppWidgetOptions(id), ::render)
+      } else {
+        render(0)
+      }
       appWidgetManager.updateAppWidget(id, views)
     }
+  }
+
+  override fun onAppWidgetOptionsChanged(
+      context: Context,
+      appWidgetManager: AppWidgetManager,
+      appWidgetId: Int,
+      newOptions: Bundle?,
+  ) {
+    super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    if (wide) onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+  }
+
+  private fun wideViews(
+      context: Context,
+      options: Bundle,
+      render: (Int) -> RemoteViews,
+  ): RemoteViews {
+    val res = context.resources
+    val density = res.displayMetrics.density
+    val padding = 2 * res.getDimension(R.dimen.widget_events_vertical_padding) / density
+    val gap = res.getDimension(R.dimen.widget_event_gap) / density
+    val row = res.getDimension(R.dimen.widget_event_row_height) / density *
+        res.configuration.fontScale.coerceAtLeast(1f)
+    val twoRows = padding + 2 * row + gap
+    val threeRows = padding + 3 * row + 2 * gap
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      return RemoteViews(
+          mapOf(
+              SizeF(1f, 1f) to render(1),
+              SizeF(1f, twoRows) to render(2),
+              SizeF(1f, threeRows) to render(3),
+          ),
+      )
+    }
+    val height = options.getInt(
+        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+        (res.getDimension(R.dimen.widget_wide_min_height) / density).toInt(),
+    )
+    return render(
+        when {
+          height >= threeRows -> 3
+          height >= twoRows -> 2
+          else -> 1
+        },
+    )
   }
 
   private fun applyColors(views: RemoteViews, colors: WidgetColors) {
@@ -61,6 +120,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       days: List<DayEntry>,
       index: Int,
       colors: WidgetColors,
+      eventLimit: Int,
   ) {
     val d = days[index]
     val res = context.resources
@@ -68,6 +128,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     views.setTextViewText(R.id.day, d.solarDay.toString())
     views.setTextColor(R.id.day, if (d.isOffDay) colors.offText else colors.text)
     views.setTextViewText(R.id.month, res.getString(R.string.widget_month, d.solarMonth))
+    views.setTextViewText(R.id.lunar_label, res.getString(R.string.widget_lunar_label))
     views.setTextViewText(R.id.lunar_day, d.lunarDay.toString())
     views.setTextViewText(
         R.id.lunar_month,
@@ -88,9 +149,9 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       for (i in index + 1 until days.size) {
         for (e in days[i].events) {
           upcoming.add(days[i] to e)
-          if (upcoming.size == 3) break
+          if (upcoming.size == eventLimit) break
         }
-        if (upcoming.size == 3) break
+        if (upcoming.size == eventLimit) break
       }
       renderUpcoming(context, views, upcoming, colors)
     }
@@ -153,7 +214,11 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
           tags[i],
           res.getString(if (lunar) R.string.widget_tag_lunar else R.string.widget_tag_solar),
       )
-      views.setTextColor(tags[i], if (lunar) colors.accentText else colors.secondaryText)
+      val tagColor = if (lunar) colors.accentText else colors.secondaryText
+      views.setTextColor(tags[i], tagColor)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        views.setColorStateList(tags[i], "setBackgroundTintList", ColorStateList.valueOf(tagColor))
+      }
       views.setTextViewText(dates[i], "${day.weekday} ${day.solarDay}/${day.solarMonth}")
       views.setTextColor(dates[i], colors.accentText)
       views.setTextColor(dots[i], event.color)
@@ -272,5 +337,5 @@ data class DayEntry(
 /** 2x2: thứ, số ngày, tháng, âm lịch, can chi / sự kiện. */
 class KadeWidgetSmallProvider : KadeWidgetProvider(R.layout.widget_2x2, wide = false)
 
-/** 4x2: như 2x2 + cột "Sắp tới" 3 dòng. */
+/** 4x2: như 2x2 + cột "Sắp tới" tối đa 3 sự kiện. */
 class KadeWidgetWideProvider : KadeWidgetProvider(R.layout.widget_4x2, wide = true)

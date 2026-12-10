@@ -13,37 +13,39 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="horizontal">
 
-    <FrameLayout android:layout_width="112dp" android:layout_height="match_parent">
+    <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="44">
         <TextView android:id="@+id/weekday" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginStart="12dp" android:layout_marginTop="8dp" android:layout_marginEnd="5dp"
             android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:maxLines="1"
-            android:textColor="@color/widget_on_accent" android:textSize="10sp" android:text="Hôm nay" />
-        <FrameLayout android:layout_width="70dp" android:layout_height="70dp"
-            android:layout_gravity="bottom|start" android:background="@drawable/widget_solar_disc">
+            android:textColor="@color/widget_on_accent" android:textSize="11sp" android:textStyle="bold" android:text="Hôm nay" />
+        <FrameLayout android:layout_width="88dp" android:layout_height="88dp"
+            android:layout_gravity="bottom|start">
             <ImageView android:id="@+id/widget_disc_tint" android:layout_width="match_parent"
                 android:layout_height="match_parent" android:contentDescription="@null"
-                android:scaleType="fitXY" android:src="@drawable/widget_solar_disc" />
+                android:scaleType="fitXY" android:src="@drawable/widget_solar_disc"
+                android:translationX="-14dp" android:translationY="14dp" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-                android:gravity="center" android:orientation="vertical">
+                android:gravity="center" android:orientation="vertical"
+                android:translationX="-6dp" android:translationY="6dp">
                 <TextView android:id="@+id/day" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:fontFamily="@font/baloo2" android:gravity="center" android:includeFontPadding="false"
-                    android:textColor="@color/widget_text" android:textSize="34sp" android:textStyle="bold" android:text="--" />
+                    android:textColor="@color/widget_text" android:textSize="38sp" android:textStyle="bold" android:text="--" />
                 <TextView android:id="@+id/month" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:gravity="center"
-                    android:maxLines="1" android:textColor="@color/widget_text_secondary" android:textSize="8sp" android:text="Tháng" />
+                    android:maxLines="1" android:textColor="@color/widget_text_secondary" android:textSize="9sp" android:text="Tháng" />
             </LinearLayout>
         </FrameLayout>
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end" android:layout_marginEnd="7dp" android:layout_marginBottom="8dp"
+            android:layout_gravity="bottom|end" android:layout_marginEnd="8dp" android:layout_marginBottom="10dp"
             android:gravity="end" android:orientation="vertical">
             <TextView android:id="@+id/lunar_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFamily="@font/be_vietnam_pro" android:text="@string/widget_lunar_label"
-                android:textColor="@color/widget_on_accent" android:textSize="8sp" />
+                android:textColor="@color/widget_on_accent" android:textSize="8sp" android:textStyle="bold" />
             <TextView android:id="@+id/lunar_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFamily="@font/baloo2" android:includeFontPadding="false"
-                android:textColor="@color/widget_on_accent" android:textSize="32sp" android:textStyle="bold" android:text="--" />
+                android:textColor="@color/widget_on_accent" android:textSize="34sp" android:textStyle="bold" android:text="--" />
             <TextView android:id="@+id/lunar_month" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFamily="@font/be_vietnam_pro" android:maxLines="1"
+                android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:maxLines="1" android:maxWidth="58dp"
                 android:textColor="@color/widget_on_accent" android:textSize="8sp" android:text="Tháng" />
             <TextView android:id="@+id/line5" android:layout_width="50dp" android:layout_height="wrap_content"
                 android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:gravity="end"
@@ -52,40 +54,135 @@
     </FrameLayout>
 
     <FrameLayout android:layout_width="0dp" android:layout_height="match_parent"
-        android:layout_weight="1" android:background="@drawable/widget_right_panel">
+        android:layout_weight="56" android:background="@drawable/widget_right_panel">
         <ImageView android:id="@+id/widget_panel_tint" android:layout_width="match_parent"
             android:layout_height="match_parent" android:contentDescription="@null"
             android:scaleType="fitXY" android:src="@drawable/widget_right_panel" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-            android:gravity="center_vertical" android:orientation="vertical"
-            android:paddingStart="10dp" android:paddingTop="5dp" android:paddingEnd="7dp" android:paddingBottom="5dp">
-        <LinearLayout android:id="@+id/up_row1" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:gravity="center_vertical" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:id="@+id/up_tag1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro" android:paddingStart="4dp" android:paddingEnd="4dp" android:textColor="@color/widget_accent_text" android:textSize="7sp" android:visibility="gone" />
-                <TextView android:id="@+id/up_date1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2" android:maxLines="1" android:textColor="@color/widget_accent_text" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
-                <TextView android:id="@+id/up_dot1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="9sp" android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="@dimen/widget_events_vertical_padding"
+            android:paddingEnd="10dp"
+            android:paddingBottom="@dimen/widget_events_vertical_padding">
+            <LinearLayout
+                android:id="@+id/up_row1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView android:id="@+id/up_tag1"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:textColor="@color/widget_accent_text" android:textSize="8sp"
+                        android:visibility="gone" />
+
+                    <TextView android:id="@+id/up_date1"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2"
+                        android:includeFontPadding="false" android:maxLines="1"
+                        android:textColor="@color/widget_accent_text" android:textSize="11sp" android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView android:id="@+id/up_dot1"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:includeFontPadding="false"
+                        android:text="●" android:textSize="8sp" android:visibility="gone" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/up_title1"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro"
+                    android:includeFontPadding="false" android:maxLines="1"
+                    android:text="@string/widget_no_upcoming"
+                    android:textColor="@color/widget_text" android:textSize="11sp" />
             </LinearLayout>
-            <TextView android:id="@+id/up_title1" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:maxLines="1" android:text="@string/widget_no_upcoming" android:textColor="@color/widget_text" android:textSize="9sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/up_row2" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:gravity="center_vertical" android:orientation="vertical" android:visibility="gone">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:id="@+id/up_tag2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro" android:paddingStart="4dp" android:paddingEnd="4dp" android:textColor="@color/widget_accent_text" android:textSize="7sp" />
-                <TextView android:id="@+id/up_date2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2" android:maxLines="1" android:textColor="@color/widget_accent_text" android:textSize="10sp" android:textStyle="bold" />
-                <TextView android:id="@+id/up_dot2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="9sp" />
+
+            <LinearLayout
+                android:id="@+id/up_row2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/widget_event_gap"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView android:id="@+id/up_tag2"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:textColor="@color/widget_accent_text" android:textSize="8sp" />
+
+                    <TextView android:id="@+id/up_date2"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2"
+                        android:includeFontPadding="false" android:maxLines="1"
+                        android:textColor="@color/widget_accent_text" android:textSize="11sp" android:textStyle="bold" />
+
+                    <TextView android:id="@+id/up_dot2"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:includeFontPadding="false"
+                        android:text="●" android:textSize="8sp" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/up_title2"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro"
+                    android:includeFontPadding="false" android:maxLines="1"
+                    android:textColor="@color/widget_text" android:textSize="11sp" />
             </LinearLayout>
-            <TextView android:id="@+id/up_title2" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:maxLines="1" android:textColor="@color/widget_text" android:textSize="9sp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/up_row3" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:gravity="center_vertical" android:orientation="vertical" android:visibility="gone">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:id="@+id/up_tag3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro" android:paddingStart="4dp" android:paddingEnd="4dp" android:textColor="@color/widget_accent_text" android:textSize="7sp" />
-                <TextView android:id="@+id/up_date3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2" android:maxLines="1" android:textColor="@color/widget_accent_text" android:textSize="10sp" android:textStyle="bold" />
-                <TextView android:id="@+id/up_dot3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="9sp" />
+
+            <LinearLayout
+                android:id="@+id/up_row3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/widget_event_gap"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView android:id="@+id/up_tag3"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:textColor="@color/widget_accent_text" android:textSize="8sp" />
+
+                    <TextView android:id="@+id/up_date3"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:ellipsize="end" android:fontFamily="@font/baloo2"
+                        android:includeFontPadding="false" android:maxLines="1"
+                        android:textColor="@color/widget_accent_text" android:textSize="11sp" android:textStyle="bold" />
+
+                    <TextView android:id="@+id/up_dot3"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp" android:includeFontPadding="false"
+                        android:text="●" android:textSize="8sp" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/up_title3"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro"
+                    android:includeFontPadding="false" android:maxLines="1"
+                    android:textColor="@color/widget_text" android:textSize="11sp" />
             </LinearLayout>
-            <TextView android:id="@+id/up_title3" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="@font/be_vietnam_pro" android:maxLines="1" android:textColor="@color/widget_text" android:textSize="9sp" />
-        </LinearLayout>
         </LinearLayout>
     </FrameLayout>
     </LinearLayout>

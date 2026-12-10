@@ -245,3 +245,16 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Triệu chứng: `subprocess` không mã hóa được tiếng Việt trong shell script bằng CP1252.
 - Cách xử lý: dùng `encoding="utf-8"` khi gửi nội dung shell từ YAML vào `bash -n`.
 - Trạng thái: fixed
+
+## 2026-12-10 — E033 — Flutter không ghi được cache SDK trong sandbox
+- Bối cảnh: chạy widget test để kiểm tra gạch chân ở thanh Hoàn tác và thông báo trượt.
+- Triệu chứng: Flutter không mở được `bin/cache/lockfile`; gọi snapshot trực tiếp với cờ bỏ lock vẫn lỗi khi ghi `libimobiledevice.stamp`.
+- Nguyên nhân: SDK nằm ngoài các thư mục sandbox cho phép ghi.
+- Cách xử lý: dùng Flutter CLI bình thường với quyền chạy ngoài sandbox cho lệnh verify. Analyze và test chạy được.
+- Trạng thái: workaround
+
+## 2026-12-10 — E030 (cập nhật) — Dùng lại kho Maven cục bộ để build APK
+- Bối cảnh: kiểm tra hai bản sửa thông báo và widget ở D060.
+- Triệu chứng: Gradle online chờ kết nối tải dependency. Offline chỉ với cache Gradle báo thiếu AndroidX và Kotlin.
+- Cách xử lý: dùng `assembleDebug --offline` với init script và artifact đã xác minh ở `apps/kade/build/kade-google-maven`. APK debug build thành công.
+- Trạng thái: workaround

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kade/core/effects/kade_feedback.dart';
 import 'package:kade/core/strings.dart';
 import 'package:kade/data/local/user_event_repository.dart';
 import 'package:kade/data/month_provider.dart';
@@ -14,6 +15,24 @@ import 'test_app.dart';
 
 void main() {
   Finder key(String k) => find.byKey(ValueKey(k));
+
+  testTall('thông báo trượt dùng kiểu chữ của app', (tester) async {
+    const message = 'Thông báo thử';
+    await tester.pumpWidget(await testApp('/events'));
+    await tester.pumpAndSettle();
+    final host = tester.state<KadeFeedbackHostState>(
+      find.byType(KadeFeedbackHost),
+    );
+    host.showNotice(message, kind: KadeNoticeKind.warning);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final text = tester.widget<RichText>(
+      find.descendant(of: find.text(message), matching: find.byType(RichText)),
+    );
+    expect(text.text.style?.decoration, TextDecoration.none);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testTall('tạo từ DayDetail → hiện ở DayDetail + MonthView; sửa; xóa; reload', (
     tester,
@@ -90,6 +109,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(Strings.noUserEvents), findsOneWidget);
     expect(find.text(Strings.undo), findsOneWidget);
+    for (final label in [Strings.eventDeleted('Giỗ bà'), Strings.undo]) {
+      final text = tester.widget<RichText>(
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
+      );
+      expect(text.text.style?.decoration, TextDecoration.none);
+    }
     await tester.tap(find.text(Strings.undo));
     await tester.pumpAndSettle();
     expect(find.text('Giỗ bà'), findsOneWidget);

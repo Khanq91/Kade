@@ -54,7 +54,8 @@ class KadeFeedbackHostState extends State<KadeFeedbackHost> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<KadeColors>()!;
+    final theme = Theme.of(context);
+    final colors = theme.extension<KadeColors>()!;
     final compact =
         layoutOf(MediaQuery.sizeOf(context).width) == AppLayout.compact;
     final dotColor = switch (_noticeKind) {
@@ -65,60 +66,66 @@ class KadeFeedbackHostState extends State<KadeFeedbackHost> {
     };
     return _FeedbackScope(
       state: this,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.child,
-          Positioned(
-            top: 0,
-            left: 16,
-            right: 16,
-            child: SafeArea(
-              bottom: false,
-              child: IgnorePointer(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: NotificationSlideIn(
-                      key: const ValueKey('kade-notification-slide-in'),
-                      requestId: _noticeRequest,
-                      message: _noticeMessage,
-                      dotColor: dotColor,
-                      backgroundColor: colors.sf,
-                      borderColor: colors.line,
-                      textColor: colors.tx,
+      // Feedback is above the router, outside the Material of each screen.
+      child: DefaultTextStyle(
+        style: theme.textTheme.bodyMedium!.copyWith(
+          decoration: TextDecoration.none,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            Positioned(
+              top: 0,
+              left: 16,
+              right: 16,
+              child: SafeArea(
+                bottom: false,
+                child: IgnorePointer(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: NotificationSlideIn(
+                        key: const ValueKey('kade-notification-slide-in'),
+                        requestId: _noticeRequest,
+                        message: _noticeMessage,
+                        dotColor: dotColor,
+                        backgroundColor: colors.sf,
+                        borderColor: colors.line,
+                        textColor: colors.tx,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: compact ? 84 : 16,
-            child: SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: UndoSnackbar(
-                    key: const ValueKey('kade-undo-snackbar'),
-                    requestId: _undoRequest,
-                    message: _undoMessage,
-                    undoLabel: Strings.undo,
-                    backgroundColor: colors.sf,
-                    borderColor: colors.line,
-                    textColor: colors.tx,
-                    accentColor: colors.acT,
-                    onUndo: _undoAction,
-                    onDismissed: () => _undoAction = null,
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: compact ? 84 : 16,
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: UndoSnackbar(
+                      key: const ValueKey('kade-undo-snackbar'),
+                      requestId: _undoRequest,
+                      message: _undoMessage,
+                      undoLabel: Strings.undo,
+                      backgroundColor: colors.sf,
+                      borderColor: colors.line,
+                      textColor: colors.tx,
+                      accentColor: colors.acT,
+                      onUndo: _undoAction,
+                      onDismissed: () => _undoAction = null,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

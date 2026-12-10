@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_wide_min_height">110dp</dimen>
+    <dimen name="widget_events_vertical_padding">8dp</dimen>
+    <dimen name="widget_event_gap">5dp</dimen>
+    <!-- Two 11sp lines in Baloo 2 and Be Vietnam Pro, rounded up. -->
+    <dimen name="widget_event_row_height">33dp</dimen>
+</resources>

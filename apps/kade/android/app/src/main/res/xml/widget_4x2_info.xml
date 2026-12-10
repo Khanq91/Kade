@@ -2,7 +2,7 @@
 <!-- Widget 4x2 (plan §5.2): dự phòng vẽ lại 30 phút; qua ngày do AlarmManager của home_widget. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="110dp"
+    android:minHeight="@dimen/widget_wide_min_height"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"

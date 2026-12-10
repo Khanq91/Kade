@@ -368,3 +368,9 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: `release-android` xếp các lượt phát hành cùng hàng đợi. Dùng `pubspec.yaml` và tag hiện có để tính phiên bản; Flutter nhận `--build-name` và `--build-number`. Tạo tag tại commit đã build sau khi có APK/AAB.
 - Lý do: release dùng đúng phiên bản nhúng trong app, mỗi lượt có tag riêng và chạy lại cùng commit dùng lại tag đó.
 - Hệ quả: cập nhật D038. Push tag thủ công giữ luồng phát hành, chạy tay trên nhánh tạo artifact, giữ cách ký hiện tại. Workflow không tự sửa `pubspec.yaml` hoặc tạo commit trên `main`.
+
+## 2026-12-10 — D060 — Căn widget theo mẫu 4c và sửa chữ thông báo
+- Bởi: user chốt mẫu, theo màu app và tối đa 3 sự kiện khi đủ chỗ. Agent chọn cách tích hợp.
+- Quyết định: đĩa ngày dương lấn ra góc, widget 4×2 chia cột 44/56 và xếp các hàng sự kiện từ trên. Android 12 trở lên chọn 1–3 hàng bằng layout RemoteViews theo chiều cao. Android cũ dùng chiều cao tối thiểu launcher báo và cập nhật khi resize. Host thông báo lấy kiểu chữ từ theme.
+- Lý do: giữ các tỷ lệ và khoảng cách chính của mẫu, đồng thời dành chỗ cho hai dòng của mỗi sự kiện theo cỡ chữ hệ thống. Một kiểu chữ ở host bao phủ cả thanh Hoàn tác và thông báo trượt.
+- Hệ quả: giữ dữ liệu ngày, quy tắc lọc, nội dung can chi / sự kiện hôm nay và palette Sáng/Tối hiện có. Bổ sung kiểm tra hồi quy chữ thông báo và ca test tay resize widget.

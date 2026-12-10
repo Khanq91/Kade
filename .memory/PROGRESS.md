@@ -125,7 +125,7 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
 | 16 | Notification | 🧪 |
-| 17 | Widget 2x2 + 4x2 | 🧪 |
+| 17 | Widget 2x2 + 4x2 | 🧪 (chỉnh theo mẫu 4c, tối đa 3 sự kiện theo chiều cao, chờ test tay R.7) |
 | 18 | Release keystore + SHA-1 + Play listing | ⏸ |
 
 ### Phase 5 — Mở rộng sau MVP
@@ -223,3 +223,4 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 - 2026-12-09 — phase5-step20 — nhóm lại Cài đặt Android, Depth khi push, dock tự mở thẻ Hôm nay, ghép Bộ màu/Xem trước và lan màu khi đổi chế độ (D057); analyze sạch, 139 test pass, web release và APK debug pass, test tay R.9.
 - 2026-12-09 — phase5-step21 — lưới bám theo vuốt ngang/dọc và cuộn số tháng 3D một dòng, nút ◀ ▶ dùng cùng hiệu ứng (D058); analyze sạch, 143 test pass, Web release và APK debug pass, test tay R.10.
 - 2026-12-09 — phase5-step22 — `release-android` chọn phiên bản và tự phát hành APK/AAB khi push `main` (D059); qua mô phỏng phiên bản đầu, chạy lại, va chạm tag và chạy tay, analyze sạch, 143 test, Web release và APK debug pass, test 4.6.
+- 2026-12-10 — phase4-step17 — chỉnh widget 2×2/4×2 sát mẫu 4c, giữ palette app và tối đa 3 sự kiện theo chiều cao. Sửa gạch chân trên thanh Hoàn tác và thông báo trượt (D060). Analyze sạch, 144 test, Web release và APK debug pass. Chờ test tay R.7/R.8.
