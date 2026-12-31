@@ -176,12 +176,14 @@ class TodayDockCard extends StatefulWidget {
     required this.onOpenDay,
     required this.onOpenUpcoming,
     this.compact = false,
+    this.showGoogleBadge = true,
   });
 
   final DayCell cell;
   final List<UpcomingItem> items;
   final bool glass;
   final bool compact;
+  final bool showGoogleBadge;
   final VoidCallback onOpenDay;
   final VoidCallback onOpenUpcoming;
 
@@ -216,8 +218,7 @@ class _TodayDockCardState extends State<TodayDockCard>
         !Iterable<int>.generate(widget.items.length).every((i) {
           final a = oldWidget.items[i];
           final b = widget.items[i];
-          return a.appEvent?.id == b.appEvent?.id &&
-              a.userEvent?.id == b.userEvent?.id;
+          return a.uniqueId == b.uniqueId;
         })) {
       _index = 0;
       _dragging = false;
@@ -293,6 +294,7 @@ class _TodayDockCardState extends State<TodayDockCard>
     Widget label(int i) => _TodayEventLabel(
       item: items[i],
       cell: widget.cell,
+      showGoogleBadge: widget.showGoogleBadge,
       onTap: widget.onOpenDay,
     );
     final Widget labels;
@@ -339,7 +341,7 @@ class _TodayDockCardState extends State<TodayDockCard>
       labels = PageView.builder(
         key: ValueKey((
           widget.cell.date,
-          items.map((e) => e.appEvent?.id ?? e.userEvent!.id).join('|'),
+          items.map((e) => e.uniqueId).join('|'),
         )),
         allowImplicitScrolling: true,
         itemCount: items.length,
@@ -402,23 +404,29 @@ class _TodayEventLabel extends StatelessWidget {
   const _TodayEventLabel({
     required this.item,
     required this.cell,
+    required this.showGoogleBadge,
     required this.onTap,
   });
 
   final UpcomingItem item;
   final DayCell cell;
+  final bool showGoogleBadge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<KadeColors>()!;
     final event = item.appEvent;
-    final color = event == null
-        ? userEventColor(item.userEvent!)
-        : kindColor(event.kind);
-    final foreground = color.computeLuminance() > .179
-        ? Colors.black
-        : Colors.white;
+    final google = item.googleEvent;
+    final color = event != null
+        ? kindColor(event.kind)
+        : google != null
+        ? googleEventColor(google)
+        : userEventColor(item.userEvent!);
+    final foreground = contrastOn(color);
+    final avatarText = google != null && showGoogleBadge
+        ? Strings.googleCalendarTag
+        : typeTag(item.type);
     return InkWell(
       onTap: onTap,
       customBorder: const StadiumBorder(),
@@ -441,7 +449,7 @@ class _TodayEventLabel extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    typeTag(item.type),
+                    avatarText,
                     style: TextStyle(
                       color: foreground,
                       fontWeight: FontWeight.w700,
@@ -458,12 +466,15 @@ class _TodayEventLabel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.title,
+                  item.displayTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.tx,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: google?.startTimeLabel != null
+                        ? const [FontFeature.tabularFigures()]
+                        : null,
                   ),
                 ),
                 Text(

@@ -18,6 +18,8 @@ import '../../core/router.dart';
 import '../../core/strings.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
+import '../../data/google_calendar_provider.dart';
+import '../../data/models/event_layer.dart';
 import '../../data/month_provider.dart';
 import '../../data/settings_provider.dart';
 import '../../data/upcoming_provider.dart';
@@ -69,6 +71,18 @@ class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
   void initState() {
     super.initState();
     _progress = AnimationController(vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureGoogleWindow());
+  }
+
+  void _ensureGoogleWindow() {
+    if (!mounted) return;
+    if (!ref.read(enableGoogleCalendarProvider)) return;
+    if (!ref.read(googleCalendarProvider).enabled) return;
+    unawaited(
+      ref
+          .read(googleCalendarProvider.notifier)
+          .ensureWindow(DateTime.utc(year, month, 1)),
+    );
   }
 
   @override
@@ -78,6 +92,7 @@ class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
         (oldWidget.year, oldWidget.month, oldWidget.lunar)) {
       return;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureGoogleWindow());
     final arrived =
         _rollFrom != null &&
         _move?.target == (year, month) &&
@@ -247,12 +262,21 @@ class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
   Widget build(BuildContext context) {
     final data = ref.watch(monthProvider((year, month)));
     final today = ref.watch(todayProvider);
+    final priorityOrder = ref.watch(effectiveEventPriorityOrderProvider);
+    final showGoogleBadge = ref.watch(showGoogleBadgeProvider);
     final layout = layoutOf(MediaQuery.sizeOf(context).width);
     final lunarMonths = _lunarMonths(data);
     final move = _move;
     final preview = move == null ? null : ref.watch(monthProvider(move.target));
     final calendar = MonthCalendar(
-      grid: _buildGrid(data, today, move, preview),
+      grid: _buildGrid(
+        data,
+        today,
+        move,
+        preview,
+        priorityOrder,
+        showGoogleBadge,
+      ),
     );
     final Widget body = switch (layout) {
       AppLayout.wide => Row(
@@ -336,14 +360,26 @@ class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
     DateTime today,
     _MonthMove? move,
     MonthData? preview,
+    List<EventPriorityGroup> priorityOrder,
+    bool showGoogleBadge,
   ) {
     final current = RepaintBoundary(
-      child: _MonthGrid(data: data, today: today),
+      child: _MonthGrid(
+        data: data,
+        today: today,
+        priorityOrder: priorityOrder,
+        showGoogleBadge: showGoogleBadge,
+      ),
     );
     final next = preview == null
         ? null
         : RepaintBoundary(
-            child: _MonthGrid(data: preview, today: today),
+            child: _MonthGrid(
+              data: preview,
+              today: today,
+              priorityOrder: priorityOrder,
+              showGoogleBadge: showGoogleBadge,
+            ),
           );
     return LayoutBuilder(
       builder: (_, constraints) => GestureDetector(
@@ -725,10 +761,17 @@ class _WeekdayHeader extends StatelessWidget {
 }
 
 class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({required this.data, required this.today});
+  const _MonthGrid({
+    required this.data,
+    required this.today,
+    required this.priorityOrder,
+    required this.showGoogleBadge,
+  });
 
   final MonthData data;
   final DateTime today;
+  final List<EventPriorityGroup> priorityOrder;
+  final bool showGoogleBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -762,6 +805,8 @@ class _MonthGrid extends StatelessWidget {
       cell: cell,
       isToday: cell.date == today,
       maxTags: maxTags,
+      priorityOrder: priorityOrder,
+      showGoogleBadge: showGoogleBadge,
       onTap: () => openDay(context, cell.date),
     );
   }
@@ -792,12 +837,16 @@ class DayTile extends StatelessWidget {
     required this.isToday,
     required this.onTap,
     this.maxTags = 3,
+    this.priorityOrder = EventPriorityOrderNotifier.defaultOrder,
+    this.showGoogleBadge = true,
   });
 
   final DayCell cell;
   final bool isToday;
   final VoidCallback onTap;
   final int maxTags;
+  final List<EventPriorityGroup> priorityOrder;
+  final bool showGoogleBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -824,16 +873,40 @@ class DayTile extends StatelessWidget {
         : (k?.mu ?? scheme.onSurfaceVariant);
     final events = cell.appEvents;
     final userEvents = cell.userEvents;
-    // Tên hiện trong ô: sự kiện app trước, không có thì sự kiện cá nhân.
-    final (String? firstTitle, Color? firstColor) = events.isNotEmpty
-        ? (events.first.title, kindColor(events.first.kind))
-        : userEvents.isNotEmpty
-        ? (userEvents.first.title, userEventColor(userEvents.first))
-        : (null, null);
-    final tags = <Widget>[
-      for (final e in events) EventTag(event: e),
-      for (final e in userEvents) UserEventTag(event: e),
-    ];
+    final googleEvents = cell.googleEvents;
+    // Tên & nhãn hiện trong ô xếp theo thứ tự ưu tiên 3 nhóm lớn (T3).
+    String? firstTitle;
+    Color? firstColor;
+    final tags = <Widget>[];
+    for (final group in priorityOrder) {
+      switch (group) {
+        case EventPriorityGroup.app:
+          for (final e in events) {
+            firstTitle ??= e.title;
+            firstColor ??= kindColor(e.kind);
+            tags.add(EventTag(event: e));
+          }
+        case EventPriorityGroup.personal:
+          for (final e in userEvents) {
+            firstTitle ??= e.title;
+            firstColor ??= userEventColor(e);
+            tags.add(UserEventTag(event: e));
+          }
+        case EventPriorityGroup.google:
+          for (final e in googleEvents) {
+            final c = googleEventColor(e);
+            firstTitle ??= e.title;
+            firstColor ??= c;
+            tags.add(
+              GoogleEventBadges(
+                color: c,
+                showGgBadge: showGoogleBadge,
+                compactTile: true,
+              ),
+            );
+          }
+      }
+    }
     final visibleTags = tags.take(maxTags).toList();
     final remainingTags = tags.length - visibleTags.length;
     final Color moreBg = isToday

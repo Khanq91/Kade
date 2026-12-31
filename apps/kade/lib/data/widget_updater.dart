@@ -1,7 +1,7 @@
-// Đẩy dữ liệu widget (plan §5.2, bước 17): lúc start, khi `widgetDataProvider`
-// đổi (hôm nay, sự kiện — kể cả sau sync —, overrides, lớp hiển thị, theme), khi
-// resume. Hẹn native vẽ lại lúc 00:00:05 mỗi ngày trong 35 ngày. Chạm widget
-// → mở route trong URI `kade://open/<route>`.
+// Đẩy dữ liệu widget (plan §5.2, bước 17 + S3): lúc start, khi các Notifier
+// nguồn đổi (sự kiện, Google Calendar, lớp hiển thị, theme, số sự kiện, thứ tự
+// ưu tiên, cờ nhãn [GG], overrides), khi resume. Hẹn native vẽ lại lúc 00:00:05
+// mỗi ngày trong 35 ngày. Chạm widget → mở route trong URI `kade://open/<route>`.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
@@ -9,8 +9,9 @@ import 'dart:developer';
 import 'package:calendar_data/calendar_data.dart' show YearOverrides;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../platform/home_widgets.dart';
 import '../core/theme/kade_palette.dart';
+import '../platform/home_widgets.dart';
+import 'google_calendar_provider.dart';
 import 'models/event_layer.dart';
 import 'models/user_event.dart';
 import 'remote/remote_config_provider.dart';
@@ -19,6 +20,9 @@ import 'sync/sync_trigger.dart';
 import 'upcoming_provider.dart';
 import 'user_events_provider.dart';
 import 'widget_data.dart';
+
+/// Độ trễ debounce khi kéo thả thứ tự ưu tiên trên màn Tiện ích (~400ms, T3).
+const widgetOrderDebounce = Duration(milliseconds: 400);
 
 /// Route trong URI widget (`kade://open/d/2027-02-06` → `/d/2027-02-06`);
 /// null nếu không có URI / không có path.
@@ -36,23 +40,31 @@ List<DateTime> nextMidnights(DateTime now, int count) => [
 
 class WidgetUpdater {
   WidgetUpdater(this._ref) {
-    // Nghe các nguồn (Notifier) thay vì `widgetDataProvider`: provider dẫn
-    // xuất nhiều tầng trong Riverpod 3 chỉ tính lại khi có người đọc (E019);
-    // `push()` đọc `widgetDataProvider` nên luôn lấy bản mới.
+    // Nghe trực tiếp các Notifier nguồn (KHÔNG nghe provider dẫn xuất — E019).
     _ref.listen<List<UserEvent>>(userEventsProvider, (_, _) => push());
+    _ref.listen<GoogleCalendarState>(googleCalendarProvider, (_, _) => push());
     _ref.listen<Set<EventLayer>>(layersProvider, (_, _) => push());
     _ref.listen<String>(themeIdProvider, (_, _) => push());
     _ref.listen<bool?>(darkModeProvider, (_, _) => push());
     _ref.listen<int>(widgetUpcomingCountProvider, (_, _) => push());
+    _ref.listen<List<EventPriorityGroup>>(
+      eventPriorityOrderProvider,
+      (_, _) => _scheduleOrderPush(),
+    );
+    _ref.listen<bool>(showGoogleBadgeProvider, (_, _) => push());
     _ref.listen<YearOverrides?>(
       remoteConfigProvider.select((s) => s.value?.overrides),
       (_, _) => push(),
     );
-    _ref.onDispose(() => _clicks?.cancel());
+    _ref.onDispose(() {
+      _orderDebounce?.cancel();
+      _clicks?.cancel();
+    });
   }
 
   final Ref _ref;
   StreamSubscription<Uri?>? _clicks;
+  Timer? _orderDebounce;
   Future<void> _chain = Future.value();
 
   /// Số lần đẩy và dữ liệu gần nhất (test).
@@ -60,6 +72,13 @@ class WidgetUpdater {
   WidgetData? last;
 
   HomeWidgets get _hw => _ref.read(homeWidgetsProvider);
+
+  void _scheduleOrderPush() {
+    _orderDebounce?.cancel();
+    _orderDebounce = Timer(widgetOrderDebounce, () {
+      unawaited(push());
+    });
+  }
 
   /// Lúc app start: nghe chạm widget, mở route nếu app được mở từ widget,
   /// đẩy dữ liệu lần đầu.
@@ -79,14 +98,14 @@ class WidgetUpdater {
 
   /// Ghi dữ liệu hiện tại + hẹn vẽ lại; các lần đẩy chạy tuần tự.
   Future<void> push() {
+    _orderDebounce?.cancel();
     _chain = _chain.then((_) => _run());
     return _chain;
   }
 
   Future<void> _run() async {
     final now = _ref.read(clockProvider)();
-    // Tính thẳng từ nguồn (không đọc widgetDataProvider): ngay sau khi
-    // Notifier đổi, provider dẫn xuất còn giữ bản cũ (E019).
+    // Tính thẳng từ nguồn (không đọc widgetDataProvider — E019).
     final data = computeWidgetData(
       today: _ref.read(todayProvider),
       events: _ref.read(userEventsProvider),
@@ -94,6 +113,9 @@ class WidgetUpdater {
           _ref.read(remoteConfigProvider).value?.overrides ??
           YearOverrides.empty,
       layers: _ref.read(layersProvider),
+      googleEvents: _ref.read(googleCalendarProvider).visibleEvents,
+      priorityOrder: _ref.read(effectiveEventPriorityOrderProvider),
+      showGoogleBadge: _ref.read(showGoogleBadgeProvider),
       generatedAt: now,
     );
     last = data;

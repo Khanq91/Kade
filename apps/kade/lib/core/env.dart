@@ -12,6 +12,12 @@ abstract final class Env {
     'KADE_WEB_CLIENT_ID',
   );
 
+  /// Bật tính năng tích hợp Google Calendar (S-T5, mặc định false).
+  static const bool enableGoogleCalendar = bool.fromEnvironment(
+    'KADE_ENABLE_GCAL',
+    defaultValue: false,
+  );
+
   /// Có Web Client ID (đăng nhập Google, Phase 2) không.
   static bool get hasWebClientId => webClientId.isNotEmpty;
 

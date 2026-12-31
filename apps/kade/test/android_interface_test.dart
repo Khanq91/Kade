@@ -106,18 +106,11 @@ void main() {
     await tester.tap(compact);
     await tester.pumpAndSettle();
     expect(settings.get('dockStyle'), 'compact');
-
-    final widgetCount = find.byKey(
-      const ValueKey('widget-upcoming-count-control'),
+    // Cài đặt số lượng sự kiện widget 4×2 đã chuyển sang màn Tiện ích (S4).
+    expect(
+      find.byKey(const ValueKey('widget-upcoming-count-control')),
+      findsNothing,
     );
-    await tester.ensureVisible(widgetCount);
-    expect(settings.containsKey('widgetUpcomingCount'), isFalse);
-    await tester.tap(find.text(Strings.widgetUpcomingOption(5)));
-    await tester.pumpAndSettle();
-    expect(settings.get('widgetUpcomingCount'), 5);
-    await tester.tap(find.text(Strings.widgetUpcomingOption(3)));
-    await tester.pumpAndSettle();
-    expect(settings.get('widgetUpcomingCount'), 3);
 
     final fancy = find.text(Strings.graphicsFancy);
     await tester.ensureVisible(fancy);

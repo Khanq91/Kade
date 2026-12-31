@@ -1,7 +1,8 @@
-// Dữ liệu widget Android (plan §5.2): Dart tính sẵn 35 ngày từ hôm nay (mỗi
-// ngày = `TodayCardData`) kèm danh sách sự kiện sắp tới 95 ngày theo lớp đang
-// bật, native chỉ đọc JSON `days_json` và chọn ngày == hôm nay theo giờ máy →
-// app không mở cả tháng widget vẫn đúng. Pure + provider.
+// Dữ liệu widget Android (plan §5.2 + S3): Dart tính sẵn 35 ngày từ hôm nay
+// (mỗi ngày = `TodayCardData`) kèm danh sách sự kiện sắp tới 95 ngày theo lớp
+// đang bật, thứ tự ưu tiên 3 nhóm lớn và cờ `showGoogleBadge`, native chỉ đọc
+// JSON `days_json` và chọn ngày == hôm nay theo giờ máy → app không mở cả tháng
+// widget vẫn đúng. Pure + provider.
 import 'dart:convert';
 
 import 'package:calendar_data/calendar_data.dart'
@@ -11,7 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/event_style.dart';
 import '../core/formats.dart';
+import 'google_calendar_provider.dart';
 import 'models/event_layer.dart';
+import 'models/google_calendar_models.dart';
 import 'models/user_event.dart';
 import 'month_provider.dart';
 import 'settings_provider.dart';
@@ -76,15 +79,18 @@ class WidgetData {
     required this.generatedAt,
     required this.days,
     this.upcoming = const [],
+    this.showGoogleBadge = true,
   });
 
   final DateTime generatedAt;
   final List<TodayCardData> days;
   final List<WidgetUpcomingEvent> upcoming;
+  final bool showGoogleBadge;
 
   Map<String, Object?> toJson() => {
     'schema': 1,
     'generatedAt': generatedAt.toUtc().toIso8601String(),
+    'showGoogleBadge': showGoogleBadge,
     'days': [for (final d in days) d.toJson()],
     'upcoming': [for (final u in upcoming) u.toJson()],
   };
@@ -92,44 +98,33 @@ class WidgetData {
   String encode() => jsonEncode(toJson());
 }
 
-List<CardEvent> _filteredDayEvents(DayCell cell, Set<EventLayer> layers) => [
-  for (final e in cell.appEvents)
-    if (layers.contains(layerOfKind(e.kind)))
-      CardEvent(
-        title: e.title,
-        type: e.type,
-        layer: layerOfKind(e.kind),
-        color: kindColor(e.kind).toARGB32(),
-      ),
-  if (layers.contains(EventLayer.personal))
-    for (final e in cell.userEvents)
-      CardEvent(
-        title: e.title,
-        type: e.type,
-        layer: EventLayer.personal,
-        color: userEventColor(e).toARGB32(),
-      ),
-].take(widgetMaxEventsPerDay).toList();
-
 List<WidgetUpcomingEvent> _buildUpcomingEvents(
   List<DayCell> cells,
   Set<EventLayer> layers,
+  List<EventPriorityGroup> priorityOrder,
 ) {
   final result = <WidgetUpcomingEvent>[];
   for (var i = 1; i < cells.length; i++) {
     final cell = cells[i];
-    final items = visibleDayItems(cell, layers, previous: cells[i - 1]);
+    final items = visibleDayItems(
+      cell,
+      layers,
+      previous: cells[i - 1],
+      priorityOrder: priorityOrder,
+    );
     for (final item in items) {
       final color = item.appEvent != null
           ? kindColor(item.appEvent!.kind).toARGB32()
-          : userEventColor(item.userEvent!).toARGB32();
+          : item.userEvent != null
+          ? userEventColor(item.userEvent!).toARGB32()
+          : googleEventColor(item.googleEvent!).toARGB32();
       result.add(
         WidgetUpcomingEvent(
           date: cell.date,
           weekday: weekdayName(cell.date.weekday),
           solarDay: cell.date.day,
           solarMonth: cell.date.month,
-          title: item.title,
+          title: item.displayTitle,
           type: item.type,
           layer: item.layer,
           color: color,
@@ -140,15 +135,19 @@ List<WidgetUpcomingEvent> _buildUpcomingEvents(
   return result;
 }
 
-/// Từ ô lịch của từng ngày, giữ sự kiện thuộc [layers] (≤ 5 mỗi ngày) và
-/// danh sách sự kiện sắp tới từ [upcomingCells] (mặc định dùng [cells]).
+/// Từ ô lịch của từng ngày, giữ sự kiện thuộc [layers] (≤ 5 mỗi ngày) xếp theo
+/// [priorityOrder] và danh sách sự kiện sắp tới từ [upcomingCells].
 WidgetData buildWidgetData(
   List<DayCell> cells, {
   List<DayCell>? upcomingCells,
   required Set<EventLayer> layers,
   required DateTime generatedAt,
+  List<EventPriorityGroup> priorityOrder =
+      EventPriorityOrderNotifier.defaultOrder,
+  bool showGoogleBadge = true,
 }) => WidgetData(
   generatedAt: generatedAt,
+  showGoogleBadge: showGoogleBadge,
   days: [
     for (final c in cells)
       TodayCardData(
@@ -157,10 +156,15 @@ WidgetData buildWidgetData(
         canChiDay: c.info.canChiDay,
         canChiYear: c.info.canChiYear,
         isOffDay: c.isOffDay,
-        events: _filteredDayEvents(c, layers),
+        events: cardEventsFromCell(
+          c,
+          layers: layers,
+          priorityOrder: priorityOrder,
+          maxCount: widgetMaxEventsPerDay,
+        ),
       ),
   ],
-  upcoming: _buildUpcomingEvents(upcomingCells ?? cells, layers),
+  upcoming: _buildUpcomingEvents(upcomingCells ?? cells, layers, priorityOrder),
 );
 
 /// [widgetDays] ngày từ [today] + sự kiện sắp tới trong
@@ -173,6 +177,10 @@ WidgetData computeWidgetData({
   required YearOverrides overrides,
   required Set<EventLayer> layers,
   required DateTime generatedAt,
+  List<GoogleCalendarEvent> googleEvents = const [],
+  List<EventPriorityGroup> priorityOrder =
+      EventPriorityOrderNotifier.defaultOrder,
+  bool showGoogleBadge = true,
 }) {
   final months = <(int, int), MonthData>{};
   final allCells = [
@@ -180,7 +188,13 @@ WidgetData computeWidgetData({
       if (today.add(Duration(days: i)) case final d)
         months.putIfAbsent(
           (d.year, d.month),
-          () => buildMonth(d.year, d.month, overrides, userEvents: events),
+          () => buildMonth(
+            d.year,
+            d.month,
+            overrides,
+            userEvents: events,
+            googleEvents: googleEvents,
+          ),
         )[d]!,
   ];
   return buildWidgetData(
@@ -188,17 +202,22 @@ WidgetData computeWidgetData({
     upcomingCells: allCells,
     layers: layers,
     generatedAt: generatedAt,
+    priorityOrder: priorityOrder,
+    showGoogleBadge: showGoogleBadge,
   );
 }
 
-/// [computeWidgetData] theo provider; tính lại khi hôm nay, sự kiện, overrides
-/// hay lớp hiển thị đổi.
+/// [computeWidgetData] theo provider; tính lại khi hôm nay, sự kiện, overrides,
+/// lớp hiển thị, thứ tự ưu tiên hoặc cờ `[GG]` đổi.
 final widgetDataProvider = Provider<WidgetData>(
   (ref) => computeWidgetData(
     today: ref.watch(todayProvider),
     events: ref.watch(userEventsProvider),
     overrides: ref.watch(overridesProvider),
     layers: ref.watch(layersProvider),
+    googleEvents: ref.watch(activeGoogleEventsProvider),
+    priorityOrder: ref.watch(effectiveEventPriorityOrderProvider),
+    showGoogleBadge: ref.watch(showGoogleBadgeProvider),
     generatedAt: DateTime.now(),
   ),
 );

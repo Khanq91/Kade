@@ -5,6 +5,8 @@ import '../../core/event_style.dart';
 import '../../core/formats.dart';
 import '../../core/router.dart';
 import '../../core/strings.dart';
+import '../../data/models/event_layer.dart';
+import '../../data/settings_provider.dart';
 import '../../data/today_card.dart';
 
 /// Hero card "hôm nay" ở panel phải web ≥ 1024 (plan §4.3); dữ liệu
@@ -15,6 +17,7 @@ class TodayCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(todayCardProvider);
+    final showGoogleBadge = ref.watch(showGoogleBadgeProvider);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final accent = d.isOffDay ? scheme.error : scheme.primary;
@@ -73,7 +76,14 @@ class TodayCard extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Row(
                     children: [
-                      TypeTag(type: e.type, color: Color(e.color)),
+                      if (e.layer == EventLayer.googleCalendar)
+                        GoogleEventBadges(
+                          color: Color(e.color),
+                          showGgBadge: showGoogleBadge,
+                          compactTile: false,
+                        )
+                      else
+                        TypeTag(type: e.type, color: Color(e.color)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(

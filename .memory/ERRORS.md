@@ -264,3 +264,11 @@ Append-only. Lỗi/quirk đã gặp để không dẫm lại. Format: `AGENTS.md
 - Triệu chứng: controller `late final` chưa dùng tạo ticker ngay trong `dispose`, Flutter báo lookup ancestor đã deactivated.
 - Cách xử lý: tạo controller kéo thẻ, co dock và xem trước Chi tiết trong `initState`.
 - Trạng thái: fixed
+
+
+## 2026-12-31 — E034 — Flutter 3.44.5 deprecate `ReorderableListView.onReorder` sang `onReorderItem` (khác quy ước `newIndex`)
+- Bối cảnh: Plan 0 Setup S4, triển khai kéo thả thứ tự ưu tiên 3 nhóm lớn trong `WidgetSettingsScreen`.
+- Triệu chứng: `flutter analyze` báo info `deprecated_member_use` cho `onReorder` (deprecated sau v3.41.0) và `onReorder` trong widget test trở thành nullable.
+- Nguyên nhân: `onReorderItem` đã tự điều chỉnh `newIndex` sau khi rút phần tử ở `oldIndex` (khác `onReorder` cũ phải tự trừ 1 khi `newIndex > oldIndex`).
+- Cách xử lý: chuyển `ReorderableListView` sang `onReorderItem`, bỏ phép `if (newIndex > oldIndex) newIndex -= 1` trong `EventPriorityOrderNotifier.reorderVisible`, và gọi `onReorderItem!` trong test.
+- Trạng thái: fixed

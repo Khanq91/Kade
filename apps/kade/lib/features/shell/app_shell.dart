@@ -144,7 +144,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       }
       final compact = ref.watch(dockStyleProvider) == DockStyle.compact;
       final cell = ref.watch(dayCellProvider(ref.watch(todayProvider)));
-      final items = visibleDayItems(cell, ref.watch(layersProvider));
+      final priorityOrder = ref.watch(effectiveEventPriorityOrderProvider);
+      final showGoogleBadge = ref.watch(showGoogleBadgeProvider);
+      final items = visibleDayItems(
+        cell,
+        ref.watch(layersProvider),
+        priorityOrder: priorityOrder,
+      );
       final hidden = ref.watch(_todayDockHidden);
       final expanded = items.isNotEmpty && !hidden;
       final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -161,6 +167,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 items: items,
                 glass: fancy,
                 compact: compact,
+                showGoogleBadge: showGoogleBadge,
                 onOpenDay: open,
                 onOpenUpcoming: _openUpcoming,
               ),

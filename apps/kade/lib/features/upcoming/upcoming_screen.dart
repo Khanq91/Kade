@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/android_interface.dart';
 import '../../core/breakpoints.dart';
 import '../../core/event_style.dart';
 import '../../core/formats.dart';
@@ -8,6 +10,7 @@ import '../../core/router.dart';
 import '../../core/strings.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
+import '../../data/google_calendar_provider.dart';
 import '../../data/models/event_layer.dart';
 import '../../data/settings_provider.dart';
 import '../../data/upcoming_provider.dart';
@@ -51,9 +54,19 @@ class UpcomingList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final days = ref.watch(upcomingProvider);
     final layers = ref.watch(layersProvider);
+    final gcalFeatureOn = ref.watch(enableGoogleCalendarProvider);
+    final gcalEnabled = ref.watch(
+      googleCalendarProvider.select((s) => s.enabled),
+    );
+    final showGoogleBadge = ref.watch(showGoogleBadgeProvider);
+    final android = ref.watch(androidInterfaceProvider);
     final k = Theme.of(context).extension<KadeColors>();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final visibleChips = [
+      for (final l in EventLayer.values)
+        if (l != EventLayer.googleCalendar || gcalFeatureOn) l,
+    ];
     return Column(
       children: [
         if (!compact)
@@ -63,7 +76,7 @@ class UpcomingList extends ConsumerWidget {
               spacing: 6,
               runSpacing: 4,
               children: [
-                for (final l in EventLayer.values)
+                for (final l in visibleChips)
                   FilterChip(
                     avatar: Icon(Icons.circle, size: 8, color: layerColor(l)),
                     label: Text(layerLabel(l)),
@@ -71,24 +84,37 @@ class UpcomingList extends ConsumerWidget {
                       fontFamily: kadeBodyFont,
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
-                      color: layers.contains(l)
+                      color:
+                          (l == EventLayer.googleCalendar
+                              ? gcalEnabled && layers.contains(l)
+                              : layers.contains(l))
                           ? (k?.tx ?? scheme.onSurface)
                           : (k?.mu ?? scheme.onSurfaceVariant),
                     ),
-                    selected: layers.contains(l),
+                    selected: l == EventLayer.googleCalendar
+                        ? gcalEnabled && layers.contains(l)
+                        : layers.contains(l),
                     showCheckmark: false,
                     selectedColor: k?.sf ?? scheme.surface,
                     backgroundColor: Colors.transparent,
                     side: BorderSide(
-                      color: layers.contains(l)
+                      color:
+                          (l == EventLayer.googleCalendar
+                              ? gcalEnabled && layers.contains(l)
+                              : layers.contains(l))
                           ? Colors.transparent
                           : (k?.line ?? scheme.outlineVariant),
                       width: 1.5,
                     ),
                     shape: const StadiumBorder(),
                     visualDensity: VisualDensity.compact,
-                    onSelected: (_) =>
-                        ref.read(layersProvider.notifier).toggle(l),
+                    onSelected: (_) {
+                      if (l == EventLayer.googleCalendar && !gcalEnabled) {
+                        _promptConnectGoogle(context, android: android);
+                      } else {
+                        ref.read(layersProvider.notifier).toggle(l);
+                      }
+                    },
                   ),
               ],
             ),
@@ -114,11 +140,18 @@ class UpcomingList extends ConsumerWidget {
                   children: [
                     for (final day in days)
                       if (compact)
-                        _CompactDayGroup(day: day, text: text)
+                        _CompactDayGroup(
+                          day: day,
+                          text: text,
+                          showGoogleBadge: showGoogleBadge,
+                        )
                       else
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: _UpcomingDayCard(day: day),
+                          child: _UpcomingDayCard(
+                            day: day,
+                            showGoogleBadge: showGoogleBadge,
+                          ),
                         ),
                   ],
                 ),
@@ -126,14 +159,48 @@ class UpcomingList extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _promptConnectGoogle(
+    BuildContext context, {
+    required bool android,
+  }) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(Strings.googleCalendarPromptConnectTitle),
+        content: const Text(Strings.googleCalendarPromptConnectBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(Strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(Strings.googleCalendarGoToSettings),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    if (android) {
+      context.push('/settings/data');
+    } else {
+      context.go('/settings');
+    }
+  }
 }
 
 /// Nhóm ngày ở dạng gọn (bản cũ, dùng trong panel Lịch tháng ≥ 600).
 class _CompactDayGroup extends StatelessWidget {
-  const _CompactDayGroup({required this.day, required this.text});
+  const _CompactDayGroup({
+    required this.day,
+    required this.text,
+    required this.showGoogleBadge,
+  });
 
   final UpcomingDay day;
   final TextTheme text;
+  final bool showGoogleBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -157,13 +224,15 @@ class _CompactDayGroup extends StatelessWidget {
           ListTile(
             dense: true,
             visualDensity: VisualDensity.compact,
-            leading: TypeTag(
-              type: item.type,
-              color: item.appEvent != null
-                  ? kindColor(item.appEvent!.kind)
-                  : userEventColor(item.userEvent!),
+            leading: _itemBadge(item, showGoogleBadge),
+            title: Text(
+              item.displayTitle,
+              style: item.googleEvent?.startTimeLabel != null
+                  ? const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    )
+                  : null,
             ),
-            title: Text(item.title),
             onTap: () => openDay(context, day.date),
           ),
       ],
@@ -176,9 +245,10 @@ class _CompactDayGroup extends StatelessWidget {
 /// đậm + dòng phụ (thứ, ngày, âm lịch), rồi tới danh sách sự kiện trong
 /// ngày đó.
 class _UpcomingDayCard extends StatelessWidget {
-  const _UpcomingDayCard({required this.day});
+  const _UpcomingDayCard({required this.day, required this.showGoogleBadge});
 
   final UpcomingDay day;
+  final bool showGoogleBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +351,7 @@ class _UpcomingDayCard extends StatelessWidget {
           for (final item in day.items)
             _UpcomingItemRow(
               item: item,
+              showGoogleBadge: showGoogleBadge,
               onTap: () => openDay(context, day.date),
             ),
         ],
@@ -289,16 +360,38 @@ class _UpcomingDayCard extends StatelessWidget {
   }
 }
 
+Widget _itemBadge(UpcomingItem item, bool showGoogleBadge) {
+  if (item.googleEvent != null) {
+    return GoogleEventBadges(
+      color: googleEventColor(item.googleEvent!),
+      showGgBadge: showGoogleBadge,
+      compactTile: false,
+    );
+  }
+  return TypeTag(
+    type: item.type,
+    color: item.appEvent != null
+        ? kindColor(item.appEvent!.kind)
+        : userEventColor(item.userEvent!),
+  );
+}
+
 class _UpcomingItemRow extends StatelessWidget {
-  const _UpcomingItemRow({required this.item, required this.onTap});
+  const _UpcomingItemRow({
+    required this.item,
+    required this.showGoogleBadge,
+    required this.onTap,
+  });
 
   final UpcomingItem item;
+  final bool showGoogleBadge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final k = Theme.of(context).extension<KadeColors>();
     final scheme = Theme.of(context).colorScheme;
+    final g = item.googleEvent;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -308,12 +401,7 @@ class _UpcomingItemRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              TypeTag(
-                type: item.type,
-                color: item.appEvent != null
-                    ? kindColor(item.appEvent!.kind)
-                    : userEventColor(item.userEvent!),
-              ),
+              _itemBadge(item, showGoogleBadge),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -321,17 +409,24 @@ class _UpcomingItemRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      item.title,
+                      item.displayTitle,
                       style: TextStyle(
                         fontFamily: kadeBodyFont,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                         color: k?.tx ?? scheme.onSurface,
+                        fontFeatures: g?.startTimeLabel != null
+                            ? const [FontFeature.tabularFigures()]
+                            : null,
                       ),
                     ),
                     Text(
                       [
-                        layerLabel(item.layer),
+                        if (g?.calendarSummary != null &&
+                            g!.calendarSummary!.isNotEmpty)
+                          g.calendarSummary!
+                        else
+                          layerLabel(item.layer),
                         if (item.durationDays > 1)
                           Strings.daysCount(item.durationDays),
                       ].join(' · '),

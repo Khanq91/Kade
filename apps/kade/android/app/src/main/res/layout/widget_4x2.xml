@@ -79,6 +79,14 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <TextView android:id="@+id/up_gg_tag1"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:text="GG" android:textColor="@color/widget_on_accent" android:textSize="8sp"
+                        android:textStyle="bold" android:visibility="gone" />
+
                     <TextView android:id="@+id/up_tag1"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
@@ -121,6 +129,14 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <TextView android:id="@+id/up_gg_tag2"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:text="GG" android:textColor="@color/widget_on_accent" android:textSize="8sp"
+                        android:textStyle="bold" android:visibility="gone" />
+
                     <TextView android:id="@+id/up_tag2"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
@@ -159,6 +175,14 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
+
+                    <TextView android:id="@+id/up_gg_tag3"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:text="GG" android:textColor="@color/widget_on_accent" android:textSize="8sp"
+                        android:textStyle="bold" android:visibility="gone" />
 
                     <TextView android:id="@+id/up_tag3"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -199,6 +223,14 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <TextView android:id="@+id/up_gg_tag4"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:text="GG" android:textColor="@color/widget_on_accent" android:textSize="8sp"
+                        android:textStyle="bold" android:visibility="gone" />
+
                     <TextView android:id="@+id/up_tag4"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
@@ -237,6 +269,14 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
+
+                    <TextView android:id="@+id/up_gg_tag5"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginEnd="3dp"
+                        android:background="@drawable/widget_lunar_tag" android:fontFamily="@font/be_vietnam_pro"
+                        android:includeFontPadding="false" android:paddingStart="4dp" android:paddingEnd="4dp"
+                        android:text="GG" android:textColor="@color/widget_on_accent" android:textSize="8sp"
+                        android:textStyle="bold" android:visibility="gone" />
 
                     <TextView android:id="@+id/up_tag5"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"

@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
+import 'bearer_client.dart';
+
 /// Tên file trong appDataFolder.
 const syncFileName = 'kade_events.json';
 
@@ -55,7 +57,7 @@ class DriveApiStore implements DriveStore {
   final http.Client _client;
 
   drive.DriveApi _api(String token) =>
-      drive.DriveApi(_BearerClient(_client, token));
+      drive.DriveApi(BearerClient(_client, token));
 
   @override
   Future<RemoteFile?> find(String token) => _guard(() async {
@@ -130,20 +132,6 @@ class DriveApiStore implements DriveStore {
     } on drive.ApiRequestError catch (e) {
       throw DriveException(null, e.message ?? 'Drive');
     }
-  }
-}
-
-/// http.Client gắn `Authorization: Bearer <token>` vào mọi request.
-class _BearerClient extends http.BaseClient {
-  _BearerClient(this._inner, this._token);
-
-  final http.Client _inner;
-  final String _token;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    request.headers['Authorization'] = 'Bearer $_token';
-    return _inner.send(request);
   }
 }
 

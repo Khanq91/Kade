@@ -11,13 +11,14 @@ import '../../core/strings.dart';
 import '../settings_provider.dart';
 import 'google_auth.dart';
 
-/// Trạng thái đăng nhập + quyền Drive.
+/// Trạng thái đăng nhập + quyền Drive / Google Calendar.
 @immutable
 class AuthState {
   const AuthState({
     this.configured = true,
     this.user,
     this.driveGranted = false,
+    this.calendarGranted = false,
     this.busy = false,
     this.error,
   });
@@ -30,6 +31,9 @@ class AuthState {
   /// Đã lấy được access token scope drive.appdata trong phiên này (web: token
   /// chỉ sống trong tab, hết hạn 1h — plan §4.4).
   final bool driveGranted;
+
+  /// Đã lấy được access token Google Calendar trong phiên này.
+  final bool calendarGranted;
 
   /// Đang đăng nhập / xin quyền.
   final bool busy;
@@ -56,6 +60,7 @@ class AuthNotifier extends Notifier<AuthState> {
         configured: state.configured,
         user: user,
         driveGranted: user != null && state.driveGranted,
+        calendarGranted: user != null && state.calendarGranted,
       );
       box.put(signedInKey, user != null);
     });
@@ -104,30 +109,106 @@ class AuthNotifier extends Notifier<AuthState> {
   /// trên web chỉ gọi từ thao tác của user. `null` = chưa có quyền / lỗi.
   Future<String?> driveToken({bool interactive = false}) async {
     if (!state.signedIn) return null;
-    if (interactive) state = AuthState(user: state.user, busy: true);
+    if (interactive) {
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: state.driveGranted,
+        calendarGranted: state.calendarGranted,
+        busy: true,
+      );
+    }
     try {
       final token = await _auth.accessToken(interactive: interactive);
-      state = AuthState(user: state.user, driveGranted: token != null);
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: token != null,
+        calendarGranted: state.calendarGranted,
+      );
       return token;
     } on GoogleSignInException catch (e) {
       state = AuthState(
+        configured: state.configured,
         user: state.user,
+        calendarGranted: state.calendarGranted,
         error: e.code == GoogleSignInExceptionCode.canceled
             ? null
             : Strings.driveAuthError(e.code.name, e.description),
       );
       return null;
     } catch (e) {
-      state = AuthState(user: state.user, error: '${Strings.driveFailed} ($e)');
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        calendarGranted: state.calendarGranted,
+        error: '${Strings.driveFailed} ($e)',
+      );
       return null;
     }
   }
 
-  /// Drive trả 401 với [token] (bước 13): bỏ khỏi cache, `driveGranted` về
-  /// false tới khi [driveToken] lấy được token mới.
-  Future<void> clearToken(String token) async {
+  /// Access token Google Calendar cho các [scopes]. [interactive] mở popup /
+  /// consent; `null` = chưa có quyền / lỗi.
+  Future<String?> calendarToken({
+    required List<String> scopes,
+    bool interactive = false,
+  }) async {
+    if (!state.signedIn) return null;
+    if (interactive) {
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: state.driveGranted,
+        calendarGranted: state.calendarGranted,
+        busy: true,
+      );
+    }
+    try {
+      final token = await _auth.accessToken(
+        scopes: scopes,
+        interactive: interactive,
+      );
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: state.driveGranted,
+        calendarGranted: token != null,
+      );
+      return token;
+    } on GoogleSignInException catch (e) {
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: state.driveGranted,
+        calendarGranted: state.calendarGranted,
+        error: e.code == GoogleSignInExceptionCode.canceled
+            ? null
+            : Strings.calendarAuthError(e.code.name, e.description),
+      );
+      return null;
+    } catch (e) {
+      state = AuthState(
+        configured: state.configured,
+        user: state.user,
+        driveGranted: state.driveGranted,
+        calendarGranted: state.calendarGranted,
+        error: '${Strings.calendarAuthFailed} ($e)',
+      );
+      return null;
+    }
+  }
+
+  /// API trả 401 với [token] (bước 13 / S2): bỏ khỏi cache, cờ quyền tương
+  /// ứng về false tới khi lấy được token mới.
+  Future<void> clearToken(String token, {bool forCalendar = false}) async {
     await _auth.clearToken(token);
-    state = AuthState(user: state.user);
+    state = AuthState(
+      configured: state.configured,
+      user: state.user,
+      driveGranted: forCalendar ? state.driveGranted : false,
+      calendarGranted: forCalendar ? false : state.calendarGranted,
+    );
   }
 
   /// Đăng xuất: giữ dữ liệu local, xóa cờ khôi phục.

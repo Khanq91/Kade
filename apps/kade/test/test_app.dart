@@ -13,13 +13,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:kade/core/router.dart';
 import 'package:kade/core/android_interface.dart';
+import 'package:kade/data/google_calendar_provider.dart';
 import 'package:kade/data/local/user_event_repository.dart';
+import 'package:kade/data/models/google_calendar_models.dart';
 import 'package:kade/data/reminders.dart';
 import 'package:kade/data/remote/remote_config.dart';
 import 'package:kade/data/remote/remote_config_provider.dart';
 import 'package:kade/data/settings_provider.dart';
 import 'package:kade/data/sync/drive_store.dart';
 import 'package:kade/data/sync/google_auth.dart';
+import 'package:kade/data/sync/google_calendar_store.dart';
 import 'package:kade/data/sync/sync_trigger.dart';
 import 'package:kade/data/upcoming_provider.dart';
 import 'package:kade/data/user_events_provider.dart';
@@ -59,10 +62,12 @@ class FakeGoogleAuth implements GoogleAuth {
   Object? signInError;
   Object? authorizeError;
   String? silentToken;
+  String? calendarSilentToken;
   String? tokenAfterClear;
   int interactiveCalls = 0;
   final clearedTokens = <String>[];
-  String? _granted;
+  final requestedScopes = <List<String>>[];
+  final _grantedByScope = <String, String>{};
 
   @override
   Stream<AuthUser?> get userChanges => _events.stream;
@@ -90,27 +95,39 @@ class FakeGoogleAuth implements GoogleAuth {
   @override
   Future<void> signOut() async {
     current = null;
-    _granted = null;
+    _grantedByScope.clear();
     _events.add(null);
   }
 
   @override
-  Future<String?> accessToken({bool interactive = false}) async {
+  Future<String?> accessToken({
+    List<String> scopes = const [driveAppDataScope],
+    bool interactive = false,
+  }) async {
+    requestedScopes.add(List<String>.from(scopes));
     if (current == null) return null;
-    if (silentToken != null) return silentToken;
-    if (_granted != null) return _granted;
+    final key = scopes.join(' ');
+    final isCalendar = scopes.any((s) => s.contains('calendar'));
+    if (isCalendar && calendarSilentToken != null) return calendarSilentToken;
+    if (!isCalendar && silentToken != null) return silentToken;
+    if (isCalendar && silentToken != null && calendarSilentToken == null) {
+      return silentToken;
+    }
+    final cached = _grantedByScope[key];
+    if (cached != null) return cached;
     if (!interactive) return null;
     final e = authorizeError;
     if (e != null) throw e;
     interactiveCalls++;
-    return _granted = 'tok-$interactiveCalls';
+    return _grantedByScope[key] = 'tok-$interactiveCalls';
   }
 
   @override
   Future<void> clearToken(String token) async {
     clearedTokens.add(token);
     if (silentToken == token) silentToken = tokenAfterClear;
-    if (_granted == token) _granted = null;
+    if (calendarSilentToken == token) calendarSilentToken = tokenAfterClear;
+    _grantedByScope.removeWhere((_, v) => v == token);
   }
 }
 
@@ -231,6 +248,45 @@ class FakeDriveStore implements DriveStore {
   }
 }
 
+/// GoogleCalendarStore giả cho test tự động (S2).
+class FakeGoogleCalendarStore implements GoogleCalendarStore {
+  List<GoogleCalendarMeta> calendars = const [];
+  Map<String, List<GoogleCalendarEvent>> eventsByCalendar = const {};
+  GoogleCalendarException? error;
+  final badTokens = <String>{};
+  final calls = <String>[];
+  final tokens = <String>[];
+
+  void _check(String token, String op) {
+    tokens.add(token);
+    calls.add(op);
+    final e = error;
+    if (e != null) throw e;
+    if (badTokens.contains(token)) {
+      throw GoogleCalendarException(401, 'Invalid Credentials');
+    }
+  }
+
+  @override
+  Future<List<GoogleCalendarMeta>> listCalendars(String token) async {
+    _check(token, 'listCalendars');
+    return List<GoogleCalendarMeta>.of(calendars);
+  }
+
+  @override
+  Future<List<GoogleCalendarEvent>> listEvents(
+    String token, {
+    required GoogleCalendarMeta calendar,
+    required DateTime timeMin,
+    required DateTime timeMax,
+  }) async {
+    _check(token, 'listEvents:${calendar.id}');
+    return List<GoogleCalendarEvent>.of(
+      eventsByCalendar[calendar.id] ?? const [],
+    );
+  }
+}
+
 /// testWidgets với viewport 800×1600 để form/DayDetail/Settings không bị
 /// offstage (E009).
 void testTall(String description, WidgetTesterCallback callback) {
@@ -295,21 +351,34 @@ Future<Box<dynamic>> memorySettingsBox() async {
   );
 }
 
+/// Box `google_calendar_cache` in-memory, tên duy nhất mỗi lần gọi.
+Future<Box<String>> memoryGoogleCalendarBox() async {
+  await memoryUserEventsBox(); // đảm bảo Hive.init
+  return Hive.openBox<String>(
+    'gcal_cache_test_${_boxSeq++}',
+    bytes: Uint8List(0),
+  );
+}
+
 /// Override Riverpod: [FakeRemoteConfig] với [overrides] (mặc định asset),
 /// repository sự kiện trên [userEventsBox], box settings [settingsBox] (mặc
 /// định box in-memory mới), [fileIo] (mặc định [FakeFileIo] mới), [googleAuth]
 /// (mặc định [FakeGoogleAuth] mới), [driveStore] (mặc định [FakeDriveStore]
-/// mới), [today] cho "Sắp tới" và [clock] cho trigger sync nếu truyền.
+/// mới), [googleCalendarBox]/[googleCalendarStore], [today] cho "Sắp tới" và
+/// [clock] cho trigger sync nếu truyền.
 Future<List<Override>> testOverrides({
   YearOverrides? overrides,
   Box<String>? userEventsBox,
   Box<dynamic>? settingsBox,
+  Box<String>? googleCalendarBox,
   FileIo? fileIo,
   GoogleAuth? googleAuth,
   DriveStore? driveStore,
+  GoogleCalendarStore? googleCalendarStore,
   DateTime? today,
   DateTime Function()? clock,
   bool? isWeb,
+  bool? enableGoogleCalendar,
   bool androidInterface = false,
   Notifications? notifications,
   HomeWidgets? homeWidgets,
@@ -323,12 +392,20 @@ Future<List<Override>> testOverrides({
   settingsBoxProvider.overrideWithValue(
     settingsBox ?? await memorySettingsBox(),
   ),
+  googleCalendarBoxProvider.overrideWithValue(
+    googleCalendarBox ?? await memoryGoogleCalendarBox(),
+  ),
   fileIoProvider.overrideWithValue(fileIo ?? FakeFileIo()),
   googleAuthProvider.overrideWithValue(googleAuth ?? FakeGoogleAuth()),
   driveStoreProvider.overrideWithValue(driveStore ?? FakeDriveStore()),
+  googleCalendarStoreProvider.overrideWithValue(
+    googleCalendarStore ?? FakeGoogleCalendarStore(),
+  ),
   if (today != null) todayProvider.overrideWithValue(today),
   if (clock != null) clockProvider.overrideWithValue(clock),
   if (isWeb != null) platformIsWebProvider.overrideWithValue(isWeb),
+  if (enableGoogleCalendar != null)
+    enableGoogleCalendarProvider.overrideWithValue(enableGoogleCalendar),
   androidInterfaceProvider.overrideWithValue(androidInterface),
   homeWidgetsProvider.overrideWithValue(homeWidgets ?? FakeHomeWidgets()),
   notificationsProvider.overrideWithValue(notifications ?? FakeNotifications()),
@@ -340,12 +417,15 @@ Future<Widget> testApp(
   YearOverrides? overrides,
   Box<String>? userEventsBox,
   Box<dynamic>? settingsBox,
+  Box<String>? googleCalendarBox,
   FileIo? fileIo,
   GoogleAuth? googleAuth,
   DriveStore? driveStore,
+  GoogleCalendarStore? googleCalendarStore,
   DateTime? today,
   DateTime Function()? clock,
   bool? isWeb,
+  bool? enableGoogleCalendar,
   bool androidInterface = false,
   Notifications? notifications,
   HomeWidgets? homeWidgets,
@@ -354,12 +434,15 @@ Future<Widget> testApp(
     overrides: overrides,
     userEventsBox: userEventsBox,
     settingsBox: settingsBox,
+    googleCalendarBox: googleCalendarBox,
     fileIo: fileIo,
     googleAuth: googleAuth,
     driveStore: driveStore,
+    googleCalendarStore: googleCalendarStore,
     today: today,
     clock: clock,
     isWeb: isWeb,
+    enableGoogleCalendar: enableGoogleCalendar,
     androidInterface: androidInterface,
     notifications: notifications,
     homeWidgets: homeWidgets,

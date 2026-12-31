@@ -140,6 +140,7 @@ void main() {
       'vnMemorial',
       'international',
       'personal',
+      'googleCalendar',
     ]);
 
     final c2 = await container(

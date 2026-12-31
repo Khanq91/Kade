@@ -2,6 +2,7 @@ import 'package:calendar_data/calendar_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/android_interface.dart';
 import '../../core/breakpoints.dart';
@@ -12,6 +13,7 @@ import '../../core/strings.dart';
 import '../../core/theme/kade_palette.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
+import '../../data/google_calendar_provider.dart';
 import '../../data/models/sync_envelope.dart';
 import '../../data/remote/remote_config.dart';
 import '../../data/remote/remote_config_provider.dart';
@@ -22,6 +24,7 @@ import '../../data/sync/sync_provider.dart';
 import '../../data/user_events_provider.dart';
 import '../../platform/file_io.dart';
 import '../../platform/sign_in_button.dart';
+import 'google_calendar_sheet.dart';
 import 'reminder_settings.dart';
 import 'theme_screen.dart';
 
@@ -110,7 +113,18 @@ class _RemoteConfigSection extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/events'),
                 ),
-                if (android)
+                if (android) ...[
+                  ListTile(
+                    key: const ValueKey('settings-widget-tile'),
+                    leading: CircleAvatar(
+                      backgroundColor: colors.ac1,
+                      child: Icon(Icons.widgets_outlined, color: colors.acT),
+                    ),
+                    title: const Text(Strings.widgetSettingsTitle),
+                    subtitle: const Text(Strings.widgetSettingsHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/settings/widget'),
+                  ),
                   ListTile(
                     leading: CircleAvatar(
                       backgroundColor: colors.ac1,
@@ -121,6 +135,7 @@ class _RemoteConfigSection extends ConsumerWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/settings/data'),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -132,6 +147,10 @@ class _RemoteConfigSection extends ConsumerWidget {
               ],
               const _SettingsCard(children: [_SyncSection()]),
               const SizedBox(height: 8),
+              if (ref.watch(enableGoogleCalendarProvider)) ...[
+                const _SettingsCard(children: [_GoogleCalendarSection()]),
+                const SizedBox(height: 8),
+              ],
               const _SettingsCard(children: [_BackupSection()]),
               const SizedBox(height: 8),
             ],
@@ -219,32 +238,39 @@ class _RemoteConfigSection extends ConsumerWidget {
   }
 }
 
-class DataSyncScreen extends StatelessWidget {
+class DataSyncScreen extends ConsumerWidget {
   const DataSyncScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: BackButton(
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go('/settings'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gcalOn = ref.watch(enableGoogleCalendarProvider);
+    return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/settings'),
+        ),
+        title: const Text(Strings.dataSyncTitle),
       ),
-      title: const Text(Strings.dataSyncTitle),
-    ),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: const [
-            _SettingsCard(children: [_SyncSection()]),
-            SizedBox(height: 8),
-            _SettingsCard(children: [_BackupSection()]),
-          ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const _SettingsCard(children: [_SyncSection()]),
+              const SizedBox(height: 8),
+              if (gcalOn) ...[
+                const _SettingsCard(children: [_GoogleCalendarSection()]),
+                const SizedBox(height: 8),
+              ],
+              const _SettingsCard(children: [_BackupSection()]),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SettingsCard extends StatelessWidget {
@@ -463,6 +489,251 @@ class _SyncSection extends ConsumerWidget {
       context,
       error ?? Strings.deleteRemoteDone,
       kind: error == null ? KadeNoticeKind.success : KadeNoticeKind.error,
+    );
+  }
+}
+
+/// Card "Google Calendar" tách riêng ngay dưới "Đồng bộ Google" (T5, T8, T9).
+/// Ẩn toàn bộ khi `KADE_ENABLE_GCAL == false` (S-T5).
+/// Điểm móc 🟡 plan-test-user: thêm callout hướng dẫn vượt "Unverified app" đầu card này.
+class _GoogleCalendarSection extends ConsumerWidget {
+  const _GoogleCalendarSection();
+
+  static final _permissionsUri = Uri.parse(
+    'https://myaccount.google.com/permissions',
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final gcal = ref.watch(googleCalendarProvider);
+    final showBadge = ref.watch(showGoogleBadgeProvider);
+    final colors = Theme.of(context).extension<KadeColors>()!;
+    final text = Theme.of(context).textTheme;
+    final busy = auth.busy || gcal.syncing;
+
+    return Column(
+      key: const ValueKey('google-calendar-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ListTile(
+          title: Text(Strings.googleCalendarSection),
+          subtitle: Text(Strings.googleCalendarHint),
+        ),
+        if (!auth.configured)
+          const ListTile(
+            leading: Icon(Icons.warning_amber_outlined),
+            title: Text(Strings.noWebClientId),
+          )
+        else if (!auth.signedIn)
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text(Strings.googleCalendarSignInFirst),
+          )
+        else ...[
+          if (gcal.sessionExpired)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  key: const ValueKey('gcal-expired-pill'),
+                  avatar: Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: colors.offT,
+                  ),
+                  backgroundColor: colors.off,
+                  label: Text(
+                    Strings.googleCalendarExpired,
+                    style: text.labelSmall?.copyWith(
+                      color: colors.offT,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: busy ? null : () => _refresh(context, ref),
+                ),
+              ),
+            ),
+          if (gcal.enabled) ...[
+            ListTile(
+              key: const ValueKey('gcal-status'),
+              leading: const Icon(Icons.event_available_outlined),
+              title: Text(
+                Strings.googleCalendarSelectedCount(
+                  gcal.selectedCalendarIds.length,
+                  gcal.calendars.length,
+                ),
+              ),
+              subtitle: gcal.lastSyncedAt == null
+                  ? null
+                  : Text(
+                      Strings.googleCalendarLastSync(
+                        formatDateTime(gcal.lastSyncedAt!),
+                      ),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const ValueKey('gcal-refresh'),
+                    onPressed: busy ? null : () => _refresh(context, ref),
+                    icon: gcal.syncing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                    label: Text(
+                      gcal.syncing
+                          ? Strings.googleCalendarRefreshing
+                          : Strings.googleCalendarRefresh,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('gcal-pick-calendars'),
+                    onPressed: busy
+                        ? null
+                        : () => showGoogleCalendarPicker(context),
+                    icon: const Icon(Icons.checklist_outlined),
+                    label: const Text(Strings.googleCalendarPickCalendars),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('gcal-disconnect'),
+                    onPressed: busy ? null : () => _disconnect(context, ref),
+                    icon: const Icon(Icons.link_off),
+                    label: const Text(Strings.googleCalendarDisconnect),
+                  ),
+                ],
+              ),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  key: const ValueKey('gcal-connect'),
+                  onPressed: busy ? null : () => _connect(context, ref),
+                  icon: gcal.syncing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.calendar_month_outlined),
+                  label: Text(
+                    gcal.syncing
+                        ? Strings.googleCalendarRefreshing
+                        : Strings.googleCalendarConnect,
+                  ),
+                ),
+              ),
+            ),
+          const Divider(height: 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              Strings.googleCalendarBadgeLabel,
+              style: text.labelSmall?.copyWith(
+                color: colors.mu,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          RadioGroup<bool>(
+            groupValue: showBadge,
+            onChanged: (value) {
+              if (value != null) {
+                ref.read(showGoogleBadgeProvider.notifier).set(value);
+              }
+            },
+            child: const Column(
+              children: [
+                RadioListTile<bool>(
+                  key: ValueKey('gcal-badge-show'),
+                  value: true,
+                  dense: true,
+                  title: Text(Strings.googleCalendarShowBadge),
+                ),
+                RadioListTile<bool>(
+                  key: ValueKey('gcal-badge-hide'),
+                  value: false,
+                  dense: true,
+                  title: Text(Strings.googleCalendarHideBadge),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('gcal-manage-permissions'),
+                onPressed: () => launchUrl(
+                  _permissionsUri,
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: const Text(Strings.googleCalendarManagePermissions),
+              ),
+            ),
+          ),
+        ],
+        if (gcal.lastError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              gcal.lastError!,
+              key: const ValueKey('gcal-error'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _connect(BuildContext context, WidgetRef ref) async {
+    final ok = await ref
+        .read(googleCalendarProvider.notifier)
+        .connect(interactive: true);
+    if (!context.mounted) return;
+    if (ok) {
+      showKadeNotice(
+        context,
+        Strings.googleCalendarConnected,
+        kind: KadeNoticeKind.success,
+      );
+    }
+  }
+
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    final ok = await ref
+        .read(googleCalendarProvider.notifier)
+        .refresh(interactive: true);
+    if (!context.mounted) return;
+    if (ok) {
+      showKadeNotice(
+        context,
+        Strings.googleCalendarConnected,
+        kind: KadeNoticeKind.success,
+      );
+    }
+  }
+
+  Future<void> _disconnect(BuildContext context, WidgetRef ref) async {
+    await ref.read(googleCalendarProvider.notifier).disconnect();
+    if (!context.mounted) return;
+    showKadeNotice(
+      context,
+      Strings.googleCalendarDisconnected,
+      kind: KadeNoticeKind.info,
     );
   }
 }

@@ -257,6 +257,71 @@ abstract final class Strings {
   static String driveAuthError(String code, String? detail) =>
       '$driveFailed ($code${detail == null ? '' : ': $detail'})';
 
+  static const calendarAuthFailed = 'Không xin được quyền Google Calendar';
+
+  /// "Không xin được quyền Google Calendar (…)".
+  static String calendarAuthError(String code, String? detail) =>
+      '$calendarAuthFailed ($code${detail == null ? '' : ': $detail'})';
+
+  // Google Calendar (00-plan-setup.md)
+  static const googleCalendarSection = 'Google Calendar';
+  static const googleCalendarHint =
+      'Hiển thị sự kiện từ Google Calendar song song với lịch âm dương Kade (chỉ đọc).';
+  static const googleCalendarUntitled = '(Không tiêu đề)';
+  static const googleCalendarTag = 'GG';
+  static const googleCalendarConnect = 'Kết nối Google Calendar';
+  static const googleCalendarRefresh = 'Làm mới lịch';
+  static const googleCalendarRefreshing = 'Đang tải Google Calendar…';
+  static const googleCalendarDisconnect = 'Ngắt kết nối';
+  static const googleCalendarPickCalendars = 'Chọn lịch hiển thị';
+  static const googleCalendarManagePermissions = 'Quản lý quyền Google';
+  static const googleCalendarSignInFirst =
+      'Hãy đăng nhập Google ở mục Đồng bộ Google trước khi kết nối lịch.';
+  static const googleCalendarExpired = 'Phiên hết hạn · Làm mới';
+  static const googleCalendarFailed = 'Không tải được Google Calendar';
+  static const googleCalendarConnected = 'Đã kết nối Google Calendar';
+  static const googleCalendarDisconnected = 'Đã ngắt kết nối Google Calendar';
+  static const googleCalendarNoEvents = 'Không có sự kiện Google Calendar';
+  static const googleCalendarOpenOriginal = 'Mở trên Google Calendar';
+  static const googleCalendarHolidayWarning =
+      'Có thể trùng ngày lễ Việt Nam có sẵn trong Kade';
+  static const googleCalendarNoCalendars = 'Chưa có danh sách lịch';
+  static const googleCalendarBadgeLabel = 'Nhãn [GG] cho sự kiện Google';
+  static const googleCalendarShowBadge = 'Hiện nhãn [GG]';
+  static const googleCalendarHideBadge = 'Ẩn nhãn [GG]';
+  static const googleCalendarPromptConnectTitle = 'Kết nối Google Calendar?';
+  static const googleCalendarPromptConnectBody =
+      'Kết nối tài khoản Google trong Cài đặt để xem các sự kiện Google Calendar ngay trên Kade.';
+  static const googleCalendarGoToSettings = 'Mở Cài đặt';
+  static String googleCalendarFetchError(int? status, String detail) =>
+      '$googleCalendarFailed (${status == null ? '' : 'HTTP $status: '}$detail)';
+  static String googleCalendarLastSync(String when) => 'Cập nhật lúc: $when';
+  static String googleCalendarSelectedCount(int selected, int total) =>
+      'Đang bật $selected/$total lịch';
+
+  // Màn Cài đặt Tiện ích (Android-only, T3 / S-T1..S-T4)
+  static const widgetSettingsTitle = 'Tiện ích';
+  static const widgetSettingsHint =
+      'Xem trước widget, số sự kiện và thứ tự ưu tiên hiển thị';
+  static const widgetPreviewTitle = 'Xem trước trực quan';
+  static const widgetSize4x2 = 'Widget 4×2';
+  static const widgetSize2x2 = 'Widget 2×2';
+  static const widgetSampleBadge = 'Có dữ liệu minh họa';
+  static const widgetUpdatedBadge = 'Đã cập nhật';
+  static const widgetCountTitle = 'Số lượng sự kiện trên widget';
+  static const widgetPriorityTitle = 'Thứ tự ưu tiên hiển thị';
+  static const widgetPriorityHint =
+      'Kéo thả để sắp xếp — tự động lưu và đồng bộ cho Widget, Chi tiết ngày và Lịch tháng.';
+  static const priorityGroupApp = 'Sự kiện & Ngày lễ';
+  static const priorityGroupAppHint = 'Nghỉ lễ, ngày kỷ niệm, ngày quốc tế';
+  static const priorityGroupPersonal = 'Sự kiện cá nhân';
+  static const priorityGroupPersonalHint = 'Sự kiện bạn tự tạo trong Kade';
+  static const priorityGroupGoogle = 'Google Calendar';
+  static const priorityGroupGoogleHint = 'Sự kiện cả ngày trước, rồi theo giờ';
+  static const widgetSampleAppTitle = 'Ngày lễ mẫu (Tết Dương lịch)';
+  static const widgetSamplePersonalTitle = 'Sự kiện cá nhân mẫu';
+  static const widgetSampleGoogleTitle = 'Họp nhóm (Google Calendar)';
+
   // Sync Drive (plan §3.10)
   static const syncNow = 'Đồng bộ ngay';
   static const syncing = 'Đang đồng bộ…';

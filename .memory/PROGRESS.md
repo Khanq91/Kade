@@ -137,6 +137,7 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 | 22 | Phát hành APK/AAB tự động khi push `main` | 🧪 (mô phỏng tag, analyze, 143 test, Web release + APK debug pass; test 4.6) |
 | 23 | Tương tác thẻ Hôm nay trên dock Android | 🧪 (analyze, 148 test, Web release + APK debug pass; chờ test tay R.11) |
 | 24 | Tối ưu nhãn ô lịch tháng (4/5/6 hàng + `+N`) và cài đặt 3–5 sự kiện cho widget 4×2 | 🧪 (analyze, 150 test, Web release + APK debug pass; chờ test tay R.12) |
+| 25 | Plan 0 Setup Google Calendar (S1–S6): auth đa scope, cache Hive, nhãn `[GG] [DL]` + Radio, màn Tiện ích Android 3 block & Widget 4×2 | 🧪 (analyze, 162 test, Web release + APK debug pass; chờ test tay R.13) |
 
 ### Redesign UI — theo REDESIGN_PLAN.md (song song với Phase 5+ sau MVP)
 | Phase | Nội dung | Trạng thái |
@@ -228,3 +229,4 @@ Floating nav scroll spacing — giữ nav overlay; danh sách tab compact có sc
 - 2026-12-10 — phase4-step17 — chỉnh widget 2×2/4×2 sát mẫu 4c, giữ palette app và tối đa 3 sự kiện theo chiều cao. Sửa gạch chân trên thanh Hoàn tác và thông báo trượt (D060). Analyze sạch, 144 test, Web release và APK debug pass. Chờ test tay R.7/R.8.
 - 2026-12-10 — phase5-step23 — màu avatar theo sự kiện, thu/mở thẻ trong phiên, bỏ lớp xám và ripple, cử chỉ Muzicz trên Tinh gọn và kéo đóng Chi tiết mở từ dock (D061). Analyze sạch, 148 test, Web release và APK debug pass. Chờ test tay R.11.
 - 2026-12-31 — phase5-step24 — giới hạn nhãn ô lịch theo 4/5/6 hàng kèm `+N`, thêm cài đặt Giao diện chọn 3/4/5 sự kiện (mặc định 4) và cập nhật layout/payload widget 4×2 (D062). Analyze sạch, 150 test, Web release và APK debug pass. Chờ test tay R.12.
+- 2026-12-31 — phase5-step25 — Plan 0 Setup (S1–S6, `00-plan-setup.md` phần 🟢 chung): `url_launcher` + `<queries>`, `KADE_ENABLE_GCAL`, `BearerClient` + auth đa scope, `google_calendar_cache` + freezed models + `GoogleCalendarStore`/`Notifier` (offline-first, bỏ tick Holidays/Contacts, giữ cache khi 401), màn Tiện ích Android-only 3 block (Visualize `4×2`/`2×2`, số lượng `3/4/5` chuyển từ Giao diện, kéo thả 3 nhóm Auto-save đồng bộ DayDetail & Widget), nhãn `[GG]`/`[GG] [DL]` + Radio toàn app & Widget 4×2 (`up_gg_tag1..5`), 5 chip Sắp tới, `SyncTrigger` nền (D063, E034). Analyze sạch, 162 test pass, Web release và APK debug pass. Chờ test tay R.13.

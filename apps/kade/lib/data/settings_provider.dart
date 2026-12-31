@@ -6,10 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/android_interface.dart';
+import '../core/env.dart';
 import 'models/event_layer.dart';
 
 /// Đang chạy trên web; test override để bật phần chỉ có trên web.
 final platformIsWebProvider = Provider<bool>((_) => kIsWeb);
+
+/// Cờ tính năng Google Calendar (S-T5, mặc định đọc từ `Env.enableGoogleCalendar`).
+/// Test override để bật/tắt UI Google Calendar trong cùng phiên test.
+final enableGoogleCalendarProvider = Provider<bool>(
+  (_) => Env.enableGoogleCalendar,
+);
 
 /// Cảnh báo một lần trên web "Dữ liệu lưu trên trình duyệt này…" (plan §4.4):
 /// `true` = còn phải hiện. [dismiss] ghi cờ vào box settings.
@@ -181,6 +189,109 @@ final widgetUpcomingCountProvider =
     NotifierProvider<WidgetUpcomingCountNotifier, int>(
       WidgetUpcomingCountNotifier.new,
     );
+
+/// Thứ tự ưu tiên 3 nhóm sự kiện lớn (T3 / S-T2 / S-T4):
+/// mặc định `app → personal → google`. Chỉ tùy biến trên Android (màn Tiện ích);
+/// Web luôn dùng mặc định [defaultOrder]. Auto-save ngay khi kéo thả.
+class EventPriorityOrderNotifier extends Notifier<List<EventPriorityGroup>> {
+  static const key = 'eventPriorityOrder';
+  static const defaultOrder = [
+    EventPriorityGroup.app,
+    EventPriorityGroup.personal,
+    EventPriorityGroup.google,
+  ];
+
+  @override
+  List<EventPriorityGroup> build() {
+    final raw = ref.watch(settingsBoxProvider).get(key);
+    if (raw is! List) return List<EventPriorityGroup>.of(defaultOrder);
+    final parsed = <EventPriorityGroup>[];
+    for (final item in raw) {
+      for (final g in EventPriorityGroup.values) {
+        if (g.name == item && !parsed.contains(g)) {
+          parsed.add(g);
+        }
+      }
+    }
+    for (final g in defaultOrder) {
+      if (!parsed.contains(g)) parsed.add(g);
+    }
+    return parsed;
+  }
+
+  /// Ghi thẳng thứ tự mới (Auto-save ngay vào box `settings`).
+  Future<void> setOrder(List<EventPriorityGroup> order) async {
+    final normalized = <EventPriorityGroup>[
+      for (final g in order)
+        if (EventPriorityGroup.values.contains(g)) g,
+    ];
+    for (final g in defaultOrder) {
+      if (!normalized.contains(g)) normalized.add(g);
+    }
+    state = normalized;
+    await ref.read(settingsBoxProvider).put(key, [
+      for (final g in normalized) g.name,
+    ]);
+  }
+
+  /// Đổi vị trí trên tập con hiển thị (vd. chỉ 2 nhóm khi chưa bật Google
+  /// Calendar) rồi ánh xạ lại về đủ 3 nhóm và Auto-save ngay.
+  /// [newIndex] theo quy ước `ReorderableListView.onReorderItem` (đã trừ phần
+  /// tử bị rút ở [oldIndex]).
+  Future<void> reorderVisible(
+    List<EventPriorityGroup> visible,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex < 0 || oldIndex >= visible.length) return;
+    if (newIndex < 0 || newIndex >= visible.length || newIndex == oldIndex) {
+      return;
+    }
+    final moved = List<EventPriorityGroup>.of(visible);
+    final item = moved.removeAt(oldIndex);
+    moved.insert(newIndex, item);
+    final hidden = [
+      for (final g in state)
+        if (!moved.contains(g)) g,
+    ];
+    await setOrder([...moved, ...hidden]);
+  }
+}
+
+/// Thứ tự ưu tiên 3 nhóm lớn (Notifier nguồn cho WidgetUpdater — E019).
+final eventPriorityOrderProvider =
+    NotifierProvider<EventPriorityOrderNotifier, List<EventPriorityGroup>>(
+      EventPriorityOrderNotifier.new,
+    );
+
+/// Thứ tự ưu tiên thực tế áp dụng trên UI/Widget: Android dùng thứ tự người
+/// dùng đã kéo thả; Web luôn giữ mặc định `app → personal → google` (S-T1).
+final effectiveEventPriorityOrderProvider = Provider<List<EventPriorityGroup>>(
+  (ref) => ref.watch(androidInterfaceProvider)
+      ? ref.watch(eventPriorityOrderProvider)
+      : EventPriorityOrderNotifier.defaultOrder,
+);
+
+/// Bật/tắt nhãn `[GG]` toàn cục (T1 / T8): mặc định `true` (Hiện nhãn `[GG]`).
+class ShowGoogleBadgeNotifier extends Notifier<bool> {
+  static const key = 'showGoogleBadge';
+
+  @override
+  bool build() {
+    final raw = ref.watch(settingsBoxProvider).get(key);
+    return raw is bool ? raw : true;
+  }
+
+  Future<void> set(bool show) async {
+    state = show;
+    await ref.read(settingsBoxProvider).put(key, show);
+  }
+}
+
+/// Có hiển thị nhãn `[GG]` cho sự kiện Google Calendar hay không (Notifier nguồn).
+final showGoogleBadgeProvider = NotifierProvider<ShowGoogleBadgeNotifier, bool>(
+  ShowGoogleBadgeNotifier.new,
+);
 
 final settingsBoxProvider = Provider<Box<dynamic>>(
   (ref) => throw UnimplementedError(

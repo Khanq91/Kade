@@ -10,8 +10,30 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/env.dart';
 
-/// Scope Drive appDataFolder (D007) — scope duy nhất app xin.
+/// Scope Drive appDataFolder (D007).
 const driveAppDataScope = 'https://www.googleapis.com/auth/drive.appdata';
+
+/// Scope đọc danh sách lịch Google Calendar (chỉ đọc).
+const calendarListReadonlyScope =
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+
+/// Scope đọc sự kiện Google Calendar (chỉ đọc).
+const calendarEventsReadonlyScope =
+    'https://www.googleapis.com/auth/calendar.events.readonly';
+
+/// Scope ghi sự kiện Google Calendar (dự phòng cho hướng 2 chiều).
+const calendarEventsWriteScope =
+    'https://www.googleapis.com/auth/calendar.events';
+
+/// Scope tạo lịch phụ do app quản lý (dự phòng cho hướng 2 chiều).
+const calendarAppCreatedScope =
+    'https://www.googleapis.com/auth/calendar.app.created';
+
+/// Bộ scope chỉ đọc dùng cho tích hợp Google Calendar 1 chiều.
+const calendarReadonlyScopes = [
+  calendarListReadonlyScope,
+  calendarEventsReadonlyScope,
+];
 
 /// Tài khoản Google đã đăng nhập (chỉ phần app cần hiển thị).
 @immutable
@@ -61,10 +83,13 @@ abstract class GoogleAuth {
   /// Đăng xuất (giữ dữ liệu local).
   Future<void> signOut();
 
-  /// Access token có [driveAppDataScope] của user hiện tại: im lặng trước,
+  /// Access token cho [scopes] của user hiện tại: im lặng trước,
   /// [interactive] → hỏi quyền (popup web / consent Android). `null` = chưa
   /// đăng nhập hoặc chưa cấp quyền (khi không interactive).
-  Future<String?> accessToken({bool interactive = false});
+  Future<String?> accessToken({
+    List<String> scopes = const [driveAppDataScope],
+    bool interactive = false,
+  });
 
   /// Bỏ [token] khỏi cache sau khi Drive trả 401 (hết hạn / bị thu hồi); gọi
   /// [accessToken] lại để lấy token mới (bước 13).
@@ -145,16 +170,17 @@ class GoogleSignInAuth implements GoogleAuth {
   }
 
   @override
-  Future<String?> accessToken({bool interactive = false}) async {
+  Future<String?> accessToken({
+    List<String> scopes = const [driveAppDataScope],
+    bool interactive = false,
+  }) async {
     final account = _current;
     if (account == null) return null;
     final client = account.authorizationClient;
-    final silent = await client.authorizationForScopes(const [
-      driveAppDataScope,
-    ]);
+    final silent = await client.authorizationForScopes(scopes);
     if (silent != null) return silent.accessToken;
     if (!interactive) return null;
-    final granted = await client.authorizeScopes(const [driveAppDataScope]);
+    final granted = await client.authorizeScopes(scopes);
     return granted.accessToken;
   }
 

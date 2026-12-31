@@ -17,6 +17,7 @@ import 'core/strings.dart';
 import 'core/theme/kade_palette.dart';
 import 'core/theme/kade_theme.dart';
 import 'core/theme/kade_theme_extension.dart';
+import 'data/google_calendar_provider.dart';
 import 'data/local/hive_boxes.dart';
 import 'data/local/user_event_repository.dart';
 import 'data/reminder_scheduler.dart';
@@ -51,6 +52,9 @@ Future<void> main() async {
         userEventRepositoryProvider.overrideWithValue(userEvents),
         settingsBoxProvider.overrideWithValue(
           Hive.box<dynamic>(HiveBoxes.settings),
+        ),
+        googleCalendarBoxProvider.overrideWithValue(
+          Hive.box<String>(HiveBoxes.googleCalendarCache),
         ),
         fileIoProvider.overrideWithValue(FilePickerFileIo()),
         googleAuthProvider.overrideWithValue(GoogleSignInAuth()),

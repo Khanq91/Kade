@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
@@ -39,6 +41,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     val days = parseDays(json)
     val upcomingPool = parseUpcoming(json)
     val preferredLimit = parseUpcomingLimit(json)
+    val showGoogleBadge = parseShowGoogleBadge(json)
     val colors = widgetColors(context, json)
     val todayIso = LocalDate.now().toString()
     val index = days.indexOfFirst { it.date == todayIso }
@@ -47,7 +50,17 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       val views = RemoteViews(context.packageName, layout)
       applyColors(views, colors)
       if (index < 0) renderEmpty(context, views, colors, preferredLimit)
-      else renderDay(context, views, days, upcomingPool, index, colors, preferredLimit, eventLimit)
+      else renderDay(
+          context,
+          views,
+          days,
+          upcomingPool,
+          index,
+          colors,
+          preferredLimit,
+          eventLimit,
+          showGoogleBadge,
+      )
       return views
     }
 
@@ -122,6 +135,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       colors: WidgetColors,
       preferredLimit: Int,
       eventLimit: Int,
+      showGoogleBadge: Boolean,
   ) {
     val d = days[index]
     val res = context.resources
@@ -160,7 +174,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
         }
         fallback
       }
-      renderUpcoming(context, views, upcoming, colors, preferredLimit)
+      renderUpcoming(context, views, upcoming, colors, preferredLimit, showGoogleBadge)
     }
     views.setOnClickPendingIntent(R.id.root, launch(context, "kade://open/d/${d.date}"))
   }
@@ -184,7 +198,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     views.setTextViewText(R.id.line5, res.getString(R.string.widget_update_short))
     views.setTextColor(R.id.line5, colors.onAccent)
     if (wide) {
-      renderUpcoming(context, views, emptyList(), colors, preferredLimit)
+      renderUpcoming(context, views, emptyList(), colors, preferredLimit, showGoogleBadge = true)
       views.setTextViewText(R.id.up_title1, res.getString(R.string.widget_open_to_update))
     }
     views.setOnClickPendingIntent(R.id.root, launch(context, "kade://open/"))
@@ -196,8 +210,16 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       upcoming: List<UpcomingEntry>,
       colors: WidgetColors,
       preferredLimit: Int,
+      showGoogleBadge: Boolean,
   ) {
     val rows = intArrayOf(R.id.up_row1, R.id.up_row2, R.id.up_row3, R.id.up_row4, R.id.up_row5)
+    val ggTags = intArrayOf(
+        R.id.up_gg_tag1,
+        R.id.up_gg_tag2,
+        R.id.up_gg_tag3,
+        R.id.up_gg_tag4,
+        R.id.up_gg_tag5,
+    )
     val tags = intArrayOf(R.id.up_tag1, R.id.up_tag2, R.id.up_tag3, R.id.up_tag4, R.id.up_tag5)
     val dates = intArrayOf(R.id.up_date1, R.id.up_date2, R.id.up_date3, R.id.up_date4, R.id.up_date5)
     val dots = intArrayOf(R.id.up_dot1, R.id.up_dot2, R.id.up_dot3, R.id.up_dot4, R.id.up_dot5)
@@ -218,6 +240,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
 
     for (i in rows.indices) {
       views.setViewPadding(rows[i], 0, if (i == 0) 0 else gapPx, 0, 0)
+      views.setTextViewTextSize(ggTags[i], TypedValue.COMPLEX_UNIT_SP, profile.tagSp)
       views.setTextViewTextSize(tags[i], TypedValue.COMPLEX_UNIT_SP, profile.tagSp)
       views.setTextViewTextSize(dates[i], TypedValue.COMPLEX_UNIT_SP, profile.dateSp)
       views.setTextViewTextSize(dots[i], TypedValue.COMPLEX_UNIT_SP, profile.dotSp)
@@ -229,6 +252,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       )
       if (i >= upcoming.size) {
         if (i == 0) {
+          views.setViewVisibility(ggTags[i], View.GONE)
           views.setViewVisibility(tags[i], View.GONE)
           views.setViewVisibility(dates[i], View.GONE)
           views.setViewVisibility(dots[i], View.GONE)
@@ -239,6 +263,28 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       val entry = upcoming[i]
       val event = entry.event
       val lunar = event.type == "lunar"
+      val isGoogle = event.layer == "googleCalendar"
+      if (isGoogle && showGoogleBadge) {
+        views.setViewVisibility(ggTags[i], View.VISIBLE)
+        views.setTextViewText(ggTags[i], "GG")
+        val contrast = if (ColorUtils.calculateLuminance(event.color) > 0.179) {
+          Color.BLACK
+        } else {
+          Color.WHITE
+        }
+        views.setTextColor(ggTags[i], contrast)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          views.setColorStateList(
+              ggTags[i],
+              "setBackgroundTintList",
+              ColorStateList.valueOf(event.color),
+          )
+        } else {
+          views.setInt(ggTags[i], "setBackgroundColor", event.color)
+        }
+      } else {
+        views.setViewVisibility(ggTags[i], View.GONE)
+      }
       views.setViewVisibility(tags[i], View.VISIBLE)
       views.setViewVisibility(dates[i], View.VISIBLE)
       views.setViewVisibility(dots[i], View.VISIBLE)
@@ -278,6 +324,15 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       }
     }
 
+    fun parseShowGoogleBadge(json: String?): Boolean {
+      if (json.isNullOrEmpty()) return true
+      return try {
+        JSONObject(json).optBoolean("showGoogleBadge", true)
+      } catch (e: Exception) {
+        true
+      }
+    }
+
     fun parseUpcoming(json: String?): List<UpcomingEntry>? {
       if (json.isNullOrEmpty()) return null
       return try {
@@ -295,6 +350,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
                   title = o.getString("title"),
                   type = o.optString("type", "solar"),
                   color = o.getLong("color").toInt(),
+                  layer = o.optString("layer", ""),
               ),
           )
         }
@@ -329,6 +385,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
                             e.getString("title"),
                             e.optString("type", "solar"),
                             e.getLong("color").toInt(),
+                            e.optString("layer", ""),
                         )
                       },
           )
@@ -431,7 +488,12 @@ private fun widgetColors(context: Context, json: String?): WidgetColors {
   }
 }
 
-data class EventEntry(val title: String, val type: String, val color: Int)
+data class EventEntry(
+    val title: String,
+    val type: String,
+    val color: Int,
+    val layer: String = "",
+)
 
 data class UpcomingEntry(
     val date: String,

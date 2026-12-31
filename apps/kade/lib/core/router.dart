@@ -12,6 +12,7 @@ import '../features/day_detail/dock_day_transition.dart';
 import '../features/month_view/month_view_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/theme_screen.dart';
+import '../features/settings/widget_settings_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/upcoming/upcoming_screen.dart';
 import '../features/user_events/user_event_form_screen.dart';
@@ -175,6 +176,12 @@ GoRouter createRouter({String? initialLocation, bool? androidInterface}) {
           path: '/settings/appearance',
           parentNavigatorKey: rootKey,
           pageBuilder: (_, state) => fullPage(state, const ThemeScreen()),
+        ),
+        GoRoute(
+          path: '/settings/widget',
+          parentNavigatorKey: rootKey,
+          pageBuilder: (_, state) =>
+              fullPage(state, const WidgetSettingsScreen()),
         ),
         GoRoute(
           path: '/settings/data',

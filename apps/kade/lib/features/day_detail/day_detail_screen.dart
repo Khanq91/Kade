@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lunar_core/lunar_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/android_interface.dart';
 import '../../core/event_style.dart';
@@ -12,7 +13,10 @@ import '../../core/router.dart';
 import '../../core/strings.dart';
 import '../../core/theme/kade_theme.dart';
 import '../../core/theme/kade_theme_extension.dart';
+import '../../data/google_calendar_provider.dart';
+import '../../data/models/event_layer.dart';
 import '../../data/month_provider.dart';
+import '../../data/settings_provider.dart';
 import 'dock_day_transition.dart';
 
 /// Chi tiết một ngày (plan §3.4). Sự kiện cá nhân + "+ Thêm sự kiện": bước 7.
@@ -59,6 +63,197 @@ class DayDetailScreen extends ConsumerWidget {
     final than = thanOfDay(chiIndexOfMonth(lunar.month), dayChi);
     final k = Theme.of(context).extension<KadeColors>();
     final scheme = Theme.of(context).colorScheme;
+    final priorityOrder = ref.watch(effectiveEventPriorityOrderProvider);
+    final showGoogleBadge = ref.watch(showGoogleBadgeProvider);
+    final showGoogleSection =
+        (ref.watch(enableGoogleCalendarProvider) &&
+            ref.watch(googleCalendarProvider.select((s) => s.enabled))) ||
+        cell.googleEvents.isNotEmpty;
+
+    Widget appSection() => Column(
+      key: const ValueKey('day-detail-app-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+          child: Text(
+            Strings.eventsTitle,
+            style: TextStyle(
+              fontFamily: kadeDisplayFont,
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              color: k?.tx ?? scheme.onSurface,
+            ),
+          ),
+        ),
+        if (cell.appEvents.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              Strings.noEvents,
+              style: TextStyle(
+                fontFamily: kadeBodyFont,
+                color: k?.mu ?? scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final kind in EventKind.values)
+            if (cell.appEvents.any((e) => e.kind == kind)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 8, 2, 4),
+                child: Text(
+                  kindLabel(kind),
+                  style: TextStyle(
+                    fontFamily: kadeBodyFont,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    color: kindColor(kind),
+                  ),
+                ),
+              ),
+              for (final e in cell.appEvents.where((e) => e.kind == kind))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _EventRow(
+                    tag: EventTag(event: e),
+                    title: e.title,
+                    subtitle: e.description,
+                  ),
+                ),
+            ],
+      ],
+    );
+
+    Widget personalSection() => Column(
+      key: const ValueKey('day-detail-personal-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                Strings.personalEvents,
+                style: TextStyle(
+                  fontFamily: kadeDisplayFont,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                  color: k?.tx ?? scheme.onSurface,
+                ),
+              ),
+            ),
+            _AddEventButton(
+              onPressed: () =>
+                  context.push('/events/new?date=${isoDate(date)}'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (cell.userEvents.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              Strings.noUserEvents,
+              style: TextStyle(
+                fontFamily: kadeBodyFont,
+                color: k?.mu ?? scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final e in cell.userEvents)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _EventRow(
+                tag: UserEventTag(event: e),
+                title: e.title,
+                subtitle: e.note ?? formatUserEventWhen(e),
+                onTap: () => context.push('/events/${e.id}'),
+              ),
+            ),
+      ],
+    );
+
+    Widget googleSection() => Column(
+      key: const ValueKey('day-detail-google-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+          child: Text(
+            Strings.googleCalendarSection,
+            style: TextStyle(
+              fontFamily: kadeDisplayFont,
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              color: k?.tx ?? scheme.onSurface,
+            ),
+          ),
+        ),
+        if (cell.googleEvents.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              Strings.googleCalendarNoEvents,
+              style: TextStyle(
+                fontFamily: kadeBodyFont,
+                color: k?.mu ?? scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final e in cell.googleEvents)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _EventRow(
+                tag: GoogleEventBadges(
+                  color: googleEventColor(e),
+                  showGgBadge: showGoogleBadge,
+                  compactTile: false,
+                ),
+                title: e.title,
+                subtitle: [
+                  if (e.timeRangeLabel != null) e.timeRangeLabel!,
+                  if (e.calendarSummary != null &&
+                      e.calendarSummary!.isNotEmpty)
+                    e.calendarSummary!,
+                  if (e.location != null && e.location!.isNotEmpty) e.location!,
+                ].join(' · '),
+                tabularSubtitle: e.timeRangeLabel != null,
+                trailing: e.htmlLink == null
+                    ? null
+                    : IconButton(
+                        key: ValueKey('gcal-open-${e.id}'),
+                        tooltip: Strings.googleCalendarOpenOriginal,
+                        icon: Icon(
+                          Icons.open_in_new,
+                          size: 18,
+                          color: k?.acT ?? scheme.primary,
+                        ),
+                        onPressed: () {
+                          final uri = Uri.tryParse(e.htmlLink!);
+                          if (uri != null) {
+                            launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                      ),
+              ),
+            ),
+      ],
+    );
+
+    final orderedSections = <Widget>[
+      for (final group in priorityOrder)
+        if (group == EventPriorityGroup.app)
+          appSection()
+        else if (group == EventPriorityGroup.personal)
+          personalSection()
+        else if (group == EventPriorityGroup.google && showGoogleSection)
+          googleSection(),
+    ];
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () => _back(context),
@@ -208,99 +403,10 @@ class DayDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
-                      child: Text(
-                        Strings.eventsTitle,
-                        style: TextStyle(
-                          fontFamily: kadeDisplayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 17,
-                          color: k?.tx ?? scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    if (cell.appEvents.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          Strings.noEvents,
-                          style: TextStyle(
-                            fontFamily: kadeBodyFont,
-                            color: k?.mu ?? scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else
-                      for (final kind in EventKind.values)
-                        if (cell.appEvents.any((e) => e.kind == kind)) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(2, 8, 2, 4),
-                            child: Text(
-                              kindLabel(kind),
-                              style: TextStyle(
-                                fontFamily: kadeBodyFont,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                                color: kindColor(kind),
-                              ),
-                            ),
-                          ),
-                          for (final e in cell.appEvents.where(
-                            (e) => e.kind == kind,
-                          ))
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: _EventRow(
-                                tag: EventTag(event: e),
-                                title: e.title,
-                                subtitle: e.description,
-                              ),
-                            ),
-                        ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            Strings.personalEvents,
-                            style: TextStyle(
-                              fontFamily: kadeDisplayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 17,
-                              color: k?.tx ?? scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        _AddEventButton(
-                          onPressed: () =>
-                              context.push('/events/new?date=${isoDate(date)}'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    if (cell.userEvents.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          Strings.noUserEvents,
-                          style: TextStyle(
-                            fontFamily: kadeBodyFont,
-                            color: k?.mu ?? scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else
-                      for (final e in cell.userEvents)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: _EventRow(
-                            tag: UserEventTag(event: e),
-                            title: e.title,
-                            subtitle: e.note ?? formatUserEventWhen(e),
-                            onTap: () => context.push('/events/${e.id}'),
-                          ),
-                        ),
+                    for (var i = 0; i < orderedSections.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      orderedSections[i],
+                    ],
                   ],
                 ),
               ),
@@ -473,20 +579,23 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// 1 dòng sự kiện (app hoặc cá nhân): tag trái, tiêu đề + phụ đề, ▶ nếu
-/// [onTap] (sự kiện cá nhân, bấm để sửa) — `.dc.html` §isDay `e`/`u`.
+/// 1 dòng sự kiện (app, cá nhân hoặc Google Calendar): tag trái, tiêu đề + phụ đề.
 class _EventRow extends StatelessWidget {
   const _EventRow({
     required this.tag,
     required this.title,
     this.subtitle,
     this.onTap,
+    this.trailing,
+    this.tabularSubtitle = false,
   });
 
   final Widget tag;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
+  final Widget? trailing;
+  final bool tabularSubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -523,19 +632,24 @@ class _EventRow extends StatelessWidget {
                     color: k?.tx ?? scheme.onSurface,
                   ),
                 ),
-                if (subtitle != null)
+                if (subtitle != null && subtitle!.isNotEmpty)
                   Text(
                     subtitle!,
                     style: TextStyle(
                       fontFamily: kadeBodyFont,
                       fontSize: 12,
                       color: k?.mu ?? scheme.onSurfaceVariant,
+                      fontFeatures: tabularSubtitle
+                          ? const [FontFeature.tabularFigures()]
+                          : null,
                     ),
                   ),
               ],
             ),
           ),
-          if (onTap != null)
+          if (trailing != null)
+            trailing!
+          else if (onTap != null)
             Icon(
               Icons.chevron_right,
               size: 18,

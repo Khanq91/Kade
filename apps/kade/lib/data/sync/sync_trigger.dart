@@ -10,7 +10,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formats.dart';
+import '../google_calendar_provider.dart';
 import '../models/user_event.dart';
+import '../settings_provider.dart';
 import '../upcoming_provider.dart';
 import '../user_events_provider.dart';
 import 'auth_provider.dart';
@@ -62,6 +64,7 @@ class SyncTrigger {
     final appeared = prev?.user == null;
     final granted = next.driveGranted && !(prev?.driveGranted ?? false);
     if (appeared || granted) _fire();
+    if (appeared) _refreshGoogleCalendarIfEnabled();
   }
 
   /// Sự kiện cá nhân vừa đổi: hẹn sync sau [syncDebounce]. Bỏ qua khi chưa
@@ -93,7 +96,14 @@ class SyncTrigger {
         _signedIn &&
         now.difference(hiddenAt) >= syncResumeAfter) {
       _fire();
+      _refreshGoogleCalendarIfEnabled();
     }
+  }
+
+  void _refreshGoogleCalendarIfEnabled() {
+    if (!_ref.read(enableGoogleCalendarProvider)) return;
+    if (!_ref.read(googleCalendarProvider).enabled) return;
+    unawaited(_ref.read(googleCalendarProvider.notifier).refresh());
   }
 
   void _fire() {
