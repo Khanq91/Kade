@@ -24,6 +24,10 @@ void main() {
     expect(find.byType(ThemeScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('theme-hong')), findsOneWidget);
     expect(find.byKey(const ValueKey('theme-kem')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('widget-upcoming-count-control')),
+      findsNothing,
+    );
 
     await tester.tap(find.byKey(const ValueKey('theme-mint')));
     await tester.pumpAndSettle();

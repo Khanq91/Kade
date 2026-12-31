@@ -1,13 +1,16 @@
 // Dữ liệu widget Android (plan §5.2): Dart tính sẵn 35 ngày từ hôm nay (mỗi
-// ngày = `TodayCardData`, ≤ 3 sự kiện theo lớp đang bật), native chỉ đọc JSON
-// `days_json` và chọn ngày == hôm nay theo giờ máy → app không mở cả tháng
-// widget vẫn đúng. Pure + provider.
+// ngày = `TodayCardData`) kèm danh sách sự kiện sắp tới 95 ngày theo lớp đang
+// bật, native chỉ đọc JSON `days_json` và chọn ngày == hôm nay theo giờ máy →
+// app không mở cả tháng widget vẫn đúng. Pure + provider.
 import 'dart:convert';
 
-import 'package:calendar_data/calendar_data.dart' show YearOverrides;
+import 'package:calendar_data/calendar_data.dart'
+    show CalendarType, YearOverrides;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/event_style.dart';
+import '../core/formats.dart';
 import 'models/event_layer.dart';
 import 'models/user_event.dart';
 import 'month_provider.dart';
@@ -19,29 +22,129 @@ import 'user_events_provider.dart';
 /// Số ngày ghi cho widget.
 const widgetDays = 35;
 
+/// Cửa sổ sự kiện sắp tới cho widget 4×2 (đủ 60 ngày kế tiếp ngay cả ở cuối
+/// chu kỳ 35 ngày và các tháng thưa lễ).
+const widgetUpcomingHorizonDays = widgetDays + upcomingWindowDays;
+
+/// Số sự kiện tối đa mỗi ngày trong payload widget (khớp giới hạn cao nhất
+/// của widget 4×2).
+const widgetMaxEventsPerDay = 5;
+
 /// Key SharedPreferences native đọc (home_widget `saveWidgetData`).
 const widgetDaysKey = 'days_json';
 
-/// Gói dữ liệu cho widget: [days] liên tiếp từ ngày đầu.
+/// Một sự kiện sắp tới trong payload widget 4×2 (đã gộp sự kiện nhiều ngày về
+/// ngày bắt đầu như tab "Sắp tới").
+@immutable
+class WidgetUpcomingEvent {
+  const WidgetUpcomingEvent({
+    required this.date,
+    required this.weekday,
+    required this.solarDay,
+    required this.solarMonth,
+    required this.title,
+    required this.type,
+    required this.layer,
+    required this.color,
+  });
+
+  final DateTime date;
+  final String weekday;
+  final int solarDay;
+  final int solarMonth;
+  final String title;
+  final CalendarType type;
+  final EventLayer layer;
+  final int color;
+
+  Map<String, Object?> toJson() => {
+    'date': isoDate(date),
+    'weekday': weekday,
+    'solarDay': solarDay,
+    'solarMonth': solarMonth,
+    'title': title,
+    'type': type.name,
+    'layer': layer.name,
+    'color': color,
+  };
+}
+
+/// Gói dữ liệu cho widget: [days] liên tiếp từ ngày đầu + [upcoming] cho 4×2.
 @immutable
 class WidgetData {
-  const WidgetData({required this.generatedAt, required this.days});
+  const WidgetData({
+    required this.generatedAt,
+    required this.days,
+    this.upcoming = const [],
+  });
 
   final DateTime generatedAt;
   final List<TodayCardData> days;
+  final List<WidgetUpcomingEvent> upcoming;
 
   Map<String, Object?> toJson() => {
     'schema': 1,
     'generatedAt': generatedAt.toUtc().toIso8601String(),
     'days': [for (final d in days) d.toJson()],
+    'upcoming': [for (final u in upcoming) u.toJson()],
   };
 
   String encode() => jsonEncode(toJson());
 }
 
-/// Từ ô lịch của từng ngày, giữ sự kiện thuộc [layers] (≤ 3 mỗi ngày).
+List<CardEvent> _filteredDayEvents(DayCell cell, Set<EventLayer> layers) => [
+  for (final e in cell.appEvents)
+    if (layers.contains(layerOfKind(e.kind)))
+      CardEvent(
+        title: e.title,
+        type: e.type,
+        layer: layerOfKind(e.kind),
+        color: kindColor(e.kind).toARGB32(),
+      ),
+  if (layers.contains(EventLayer.personal))
+    for (final e in cell.userEvents)
+      CardEvent(
+        title: e.title,
+        type: e.type,
+        layer: EventLayer.personal,
+        color: userEventColor(e).toARGB32(),
+      ),
+].take(widgetMaxEventsPerDay).toList();
+
+List<WidgetUpcomingEvent> _buildUpcomingEvents(
+  List<DayCell> cells,
+  Set<EventLayer> layers,
+) {
+  final result = <WidgetUpcomingEvent>[];
+  for (var i = 1; i < cells.length; i++) {
+    final cell = cells[i];
+    final items = visibleDayItems(cell, layers, previous: cells[i - 1]);
+    for (final item in items) {
+      final color = item.appEvent != null
+          ? kindColor(item.appEvent!.kind).toARGB32()
+          : userEventColor(item.userEvent!).toARGB32();
+      result.add(
+        WidgetUpcomingEvent(
+          date: cell.date,
+          weekday: weekdayName(cell.date.weekday),
+          solarDay: cell.date.day,
+          solarMonth: cell.date.month,
+          title: item.title,
+          type: item.type,
+          layer: item.layer,
+          color: color,
+        ),
+      );
+    }
+  }
+  return result;
+}
+
+/// Từ ô lịch của từng ngày, giữ sự kiện thuộc [layers] (≤ 5 mỗi ngày) và
+/// danh sách sự kiện sắp tới từ [upcomingCells] (mặc định dùng [cells]).
 WidgetData buildWidgetData(
   List<DayCell> cells, {
+  List<DayCell>? upcomingCells,
   required Set<EventLayer> layers,
   required DateTime generatedAt,
 }) => WidgetData(
@@ -54,16 +157,16 @@ WidgetData buildWidgetData(
         canChiDay: c.info.canChiDay,
         canChiYear: c.info.canChiYear,
         isOffDay: c.isOffDay,
-        events: TodayCardData.fromCell(
-          c,
-        ).events.where((e) => layers.contains(e.layer)).toList(),
+        events: _filteredDayEvents(c, layers),
       ),
   ],
+  upcoming: _buildUpcomingEvents(upcomingCells ?? cells, layers),
 );
 
-/// [widgetDays] ngày từ [today], tính thẳng từ nguồn (`buildMonth` cho 1–2
-/// tháng) — không qua cache provider để `WidgetUpdater` đọc ngay sau khi
-/// sự kiện đổi vẫn lấy bản mới (E019).
+/// [widgetDays] ngày từ [today] + sự kiện sắp tới trong
+/// [widgetUpcomingHorizonDays] ngày, tính thẳng từ nguồn (`buildMonth`) —
+/// không qua cache provider để `WidgetUpdater` đọc ngay sau khi sự kiện đổi
+/// vẫn lấy bản mới (E019).
 WidgetData computeWidgetData({
   required DateTime today,
   required List<UserEvent> events,
@@ -72,15 +175,20 @@ WidgetData computeWidgetData({
   required DateTime generatedAt,
 }) {
   final months = <(int, int), MonthData>{};
-  final cells = [
-    for (var i = 0; i < widgetDays; i++)
+  final allCells = [
+    for (var i = 0; i < widgetUpcomingHorizonDays; i++)
       if (today.add(Duration(days: i)) case final d)
         months.putIfAbsent(
           (d.year, d.month),
           () => buildMonth(d.year, d.month, overrides, userEvents: events),
         )[d]!,
   ];
-  return buildWidgetData(cells, layers: layers, generatedAt: generatedAt);
+  return buildWidgetData(
+    allCells.take(widgetDays).toList(),
+    upcomingCells: allCells,
+    layers: layers,
+    generatedAt: generatedAt,
+  );
 }
 
 /// [computeWidgetData] theo provider; tính lại khi hôm nay, sự kiện, overrides

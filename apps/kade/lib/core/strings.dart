@@ -196,6 +196,8 @@ abstract final class Strings {
   static const navigationStyle = 'Kiểu thanh điều hướng';
   static const navigationFull = 'Đầy đủ';
   static const navigationCompact = 'Tinh gọn';
+  static const widgetUpcomingLabel = 'Sự kiện tiếp theo ở widget 4×2';
+  static String widgetUpcomingOption(int count) => '$count sự kiện';
   static const dataSyncTitle = 'Dữ liệu và đồng bộ';
   static const dataSyncHint = 'Đồng bộ Google và sao lưu sự kiện';
   static const openUpcoming = 'Mở Sắp tới';

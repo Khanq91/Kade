@@ -43,6 +43,7 @@ class WidgetUpdater {
     _ref.listen<Set<EventLayer>>(layersProvider, (_, _) => push());
     _ref.listen<String>(themeIdProvider, (_, _) => push());
     _ref.listen<bool?>(darkModeProvider, (_, _) => push());
+    _ref.listen<int>(widgetUpcomingCountProvider, (_, _) => push());
     _ref.listen<YearOverrides?>(
       remoteConfigProvider.select((s) => s.value?.overrides),
       (_, _) => push(),
@@ -101,6 +102,7 @@ class WidgetUpdater {
       final palette = kadePaletteById(_ref.read(themeIdProvider));
       final darkOverride = _ref.read(darkModeProvider);
       final payload = data.toJson()
+        ..['upcomingLimit'] = _ref.read(widgetUpcomingCountProvider)
         ..['theme'] = {
           'mode': switch (darkOverride) {
             true => 'dark',

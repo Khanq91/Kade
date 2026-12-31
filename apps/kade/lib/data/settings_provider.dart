@@ -156,6 +156,32 @@ final dockStyleProvider = NotifierProvider<DockStyleNotifier, DockStyle>(
   DockStyleNotifier.new,
 );
 
+/// Số sự kiện tiếp theo hiển thị trên widget 4×2 Android (3, 4 hoặc 5);
+/// mặc định 4.
+class WidgetUpcomingCountNotifier extends Notifier<int> {
+  static const key = 'widgetUpcomingCount';
+  static const defaultCount = 4;
+  static const options = [3, 4, 5];
+
+  @override
+  int build() {
+    final raw = ref.watch(settingsBoxProvider).get(key);
+    return raw is int && options.contains(raw) ? raw : defaultCount;
+  }
+
+  Future<void> set(int count) async {
+    if (!options.contains(count)) return;
+    state = count;
+    await ref.read(settingsBoxProvider).put(key, count);
+  }
+}
+
+/// Số sự kiện tiếp theo trên widget 4×2 Android.
+final widgetUpcomingCountProvider =
+    NotifierProvider<WidgetUpcomingCountNotifier, int>(
+      WidgetUpcomingCountNotifier.new,
+    );
+
 final settingsBoxProvider = Provider<Box<dynamic>>(
   (ref) => throw UnimplementedError(
     'settingsBoxProvider phải được override trong ProviderScope',

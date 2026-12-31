@@ -106,3 +106,37 @@ class UserEventTag extends StatelessWidget {
   Widget build(BuildContext context) =>
       TypeTag(type: event.type, color: userEventColor(event));
 }
+
+/// Nhãn "+N" cho số sự kiện còn lại trong ô lịch tháng.
+class MoreEventsTag extends StatelessWidget {
+  const MoreEventsTag({
+    super.key,
+    required this.count,
+    required this.background,
+    required this.foreground,
+  });
+
+  final int count;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        '+$count',
+        style: TextStyle(
+          color: foreground,
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+}

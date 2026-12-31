@@ -9,17 +9,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * Widget "hôm nay" (plan §5.2, §5.3). Native không chạy Dart: Dart ghi `days_json`
- * (35 ngày, schema `TodayCardData.toJson` + theme, D033/D036/D045) qua home_widget; ở đây chỉ đọc
- * và chọn ngày == hôm nay theo giờ máy → app không mở cả tháng widget vẫn đúng.
+ * (35 ngày, schema `TodayCardData.toJson` + `upcoming` + `upcomingLimit` + theme,
+ * D033/D036/D045) qua home_widget; ở đây chỉ đọc và chọn ngày == hôm nay theo giờ
+ * máy → app không mở cả tháng widget vẫn đúng.
  * Qua ngày: `HomeWidget.scheduleWidgetUpdates` (AlarmManager) + `updatePeriodMillis`.
  * Tap → app mở với `kade://open/d/<ngày>` (HomeWidgetLaunchIntent → go_router).
  */
@@ -34,6 +37,8 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
   ) {
     val json = widgetData.getString(KEY_DAYS, null)
     val days = parseDays(json)
+    val upcomingPool = parseUpcoming(json)
+    val preferredLimit = parseUpcomingLimit(json)
     val colors = widgetColors(context, json)
     val todayIso = LocalDate.now().toString()
     val index = days.indexOfFirst { it.date == todayIso }
@@ -41,14 +46,14 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     fun render(eventLimit: Int): RemoteViews {
       val views = RemoteViews(context.packageName, layout)
       applyColors(views, colors)
-      if (index < 0) renderEmpty(context, views, colors)
-      else renderDay(context, views, days, index, colors, eventLimit)
+      if (index < 0) renderEmpty(context, views, colors, preferredLimit)
+      else renderDay(context, views, days, upcomingPool, index, colors, preferredLimit, eventLimit)
       return views
     }
 
     for (id in appWidgetIds) {
       val views = if (wide && index >= 0) {
-        wideViews(context, appWidgetManager.getAppWidgetOptions(id), ::render)
+        wideViews(context, appWidgetManager.getAppWidgetOptions(id), preferredLimit, ::render)
       } else {
         render(0)
       }
@@ -69,36 +74,30 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
   private fun wideViews(
       context: Context,
       options: Bundle,
+      preferredLimit: Int,
       render: (Int) -> RemoteViews,
   ): RemoteViews {
     val res = context.resources
-    val density = res.displayMetrics.density
-    val padding = 2 * res.getDimension(R.dimen.widget_events_vertical_padding) / density
-    val gap = res.getDimension(R.dimen.widget_event_gap) / density
-    val row = res.getDimension(R.dimen.widget_event_row_height) / density *
-        res.configuration.fontScale.coerceAtLeast(1f)
-    val twoRows = padding + 2 * row + gap
-    val threeRows = padding + 3 * row + 2 * gap
+    val profile = wideDensity(preferredLimit)
+    val fontScale = res.configuration.fontScale.coerceAtLeast(1f)
+    val row = profile.rowHeightDp * fontScale
+    fun minHeightFor(count: Int): Float =
+        2 * profile.verticalPaddingDp + count * row + (count - 1) * profile.gapDp
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      return RemoteViews(
-          mapOf(
-              SizeF(1f, 1f) to render(1),
-              SizeF(1f, twoRows) to render(2),
-              SizeF(1f, threeRows) to render(3),
-          ),
-      )
+      val layouts = LinkedHashMap<SizeF, RemoteViews>()
+      layouts[SizeF(1f, 1f)] = render(1)
+      for (count in 2..preferredLimit) {
+        layouts[SizeF(1f, minHeightFor(count))] = render(count)
+      }
+      return RemoteViews(layouts)
     }
-    val height = options.getInt(
-        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-        (res.getDimension(R.dimen.widget_wide_min_height) / density).toInt(),
-    )
-    return render(
-        when {
-          height >= threeRows -> 3
-          height >= twoRows -> 2
-          else -> 1
-        },
-    )
+    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+    if (height <= 0) return render(preferredLimit)
+    for (count in preferredLimit downTo 2) {
+      if (height >= minHeightFor(count)) return render(count)
+    }
+    return render(1)
   }
 
   private fun applyColors(views: RemoteViews, colors: WidgetColors) {
@@ -118,8 +117,10 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       context: Context,
       views: RemoteViews,
       days: List<DayEntry>,
+      upcomingPool: List<UpcomingEntry>?,
       index: Int,
       colors: WidgetColors,
+      preferredLimit: Int,
       eventLimit: Int,
   ) {
     val d = days[index]
@@ -145,21 +146,32 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
         first?.color ?: colors.onAccent,
     )
     if (wide) {
-      val upcoming = ArrayList<Pair<DayEntry, EventEntry>>()
-      for (i in index + 1 until days.size) {
-        for (e in days[i].events) {
-          upcoming.add(days[i] to e)
-          if (upcoming.size == eventLimit) break
+      val upcoming = if (upcomingPool != null) {
+        upcomingPool.filter { it.date > d.date }.take(eventLimit)
+      } else {
+        val fallback = ArrayList<UpcomingEntry>()
+        for (i in index + 1 until days.size) {
+          val day = days[i]
+          for (e in day.events) {
+            fallback.add(UpcomingEntry(day.date, day.weekday, day.solarDay, day.solarMonth, e))
+            if (fallback.size == eventLimit) break
+          }
+          if (fallback.size == eventLimit) break
         }
-        if (upcoming.size == eventLimit) break
+        fallback
       }
-      renderUpcoming(context, views, upcoming, colors)
+      renderUpcoming(context, views, upcoming, colors, preferredLimit)
     }
     views.setOnClickPendingIntent(R.id.root, launch(context, "kade://open/d/${d.date}"))
   }
 
   /** Chưa có dữ liệu (chưa mở app lần nào / JSON quá cũ): số ngày theo giờ máy + nhắc mở app. */
-  private fun renderEmpty(context: Context, views: RemoteViews, colors: WidgetColors) {
+  private fun renderEmpty(
+      context: Context,
+      views: RemoteViews,
+      colors: WidgetColors,
+      preferredLimit: Int,
+  ) {
     val today = LocalDate.now()
     val res = context.resources
     views.setTextViewText(R.id.weekday, "")
@@ -172,7 +184,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     views.setTextViewText(R.id.line5, res.getString(R.string.widget_update_short))
     views.setTextColor(R.id.line5, colors.onAccent)
     if (wide) {
-      renderUpcoming(context, views, emptyList(), colors)
+      renderUpcoming(context, views, emptyList(), colors, preferredLimit)
       views.setTextViewText(R.id.up_title1, res.getString(R.string.widget_open_to_update))
     }
     views.setOnClickPendingIntent(R.id.root, launch(context, "kade://open/"))
@@ -181,16 +193,35 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
   private fun renderUpcoming(
       context: Context,
       views: RemoteViews,
-      upcoming: List<Pair<DayEntry, EventEntry>>,
+      upcoming: List<UpcomingEntry>,
       colors: WidgetColors,
+      preferredLimit: Int,
   ) {
-    val rows = intArrayOf(R.id.up_row1, R.id.up_row2, R.id.up_row3)
-    val tags = intArrayOf(R.id.up_tag1, R.id.up_tag2, R.id.up_tag3)
-    val dates = intArrayOf(R.id.up_date1, R.id.up_date2, R.id.up_date3)
-    val dots = intArrayOf(R.id.up_dot1, R.id.up_dot2, R.id.up_dot3)
-    val titles = intArrayOf(R.id.up_title1, R.id.up_title2, R.id.up_title3)
+    val rows = intArrayOf(R.id.up_row1, R.id.up_row2, R.id.up_row3, R.id.up_row4, R.id.up_row5)
+    val tags = intArrayOf(R.id.up_tag1, R.id.up_tag2, R.id.up_tag3, R.id.up_tag4, R.id.up_tag5)
+    val dates = intArrayOf(R.id.up_date1, R.id.up_date2, R.id.up_date3, R.id.up_date4, R.id.up_date5)
+    val dots = intArrayOf(R.id.up_dot1, R.id.up_dot2, R.id.up_dot3, R.id.up_dot4, R.id.up_dot5)
+    val titles = intArrayOf(
+        R.id.up_title1,
+        R.id.up_title2,
+        R.id.up_title3,
+        R.id.up_title4,
+        R.id.up_title5,
+    )
     val res = context.resources
+    val density = res.displayMetrics.density
+    val profile = wideDensity(preferredLimit)
+    val hPadPx = (10f * density).roundToInt()
+    val vPadPx = (profile.verticalPaddingDp * density).roundToInt()
+    val gapPx = (profile.gapDp * density).roundToInt()
+    views.setViewPadding(R.id.up_list, hPadPx, vPadPx, hPadPx, vPadPx)
+
     for (i in rows.indices) {
+      views.setViewPadding(rows[i], 0, if (i == 0) 0 else gapPx, 0, 0)
+      views.setTextViewTextSize(tags[i], TypedValue.COMPLEX_UNIT_SP, profile.tagSp)
+      views.setTextViewTextSize(dates[i], TypedValue.COMPLEX_UNIT_SP, profile.dateSp)
+      views.setTextViewTextSize(dots[i], TypedValue.COMPLEX_UNIT_SP, profile.dotSp)
+      views.setTextViewTextSize(titles[i], TypedValue.COMPLEX_UNIT_SP, profile.titleSp)
       views.setTextColor(titles[i], colors.text)
       views.setViewVisibility(
           rows[i],
@@ -205,7 +236,8 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
         }
         continue
       }
-      val (day, event) = upcoming[i]
+      val entry = upcoming[i]
+      val event = entry.event
       val lunar = event.type == "lunar"
       views.setViewVisibility(tags[i], View.VISIBLE)
       views.setViewVisibility(dates[i], View.VISIBLE)
@@ -219,7 +251,7 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         views.setColorStateList(tags[i], "setBackgroundTintList", ColorStateList.valueOf(tagColor))
       }
-      views.setTextViewText(dates[i], "${day.weekday} ${day.solarDay}/${day.solarMonth}")
+      views.setTextViewText(dates[i], "${entry.weekday} ${entry.solarDay}/${entry.solarMonth}")
       views.setTextColor(dates[i], colors.accentText)
       views.setTextColor(dots[i], event.color)
       views.setTextViewText(titles[i], event.title)
@@ -231,6 +263,45 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
 
   companion object {
     const val KEY_DAYS = "days_json"
+    const val MIN_UPCOMING_LIMIT = 3
+    const val DEFAULT_UPCOMING_LIMIT = 4
+    const val MAX_UPCOMING_LIMIT = 5
+
+    fun parseUpcomingLimit(json: String?): Int {
+      if (json.isNullOrEmpty()) return DEFAULT_UPCOMING_LIMIT
+      return try {
+        JSONObject(json)
+            .optInt("upcomingLimit", DEFAULT_UPCOMING_LIMIT)
+            .coerceIn(MIN_UPCOMING_LIMIT, MAX_UPCOMING_LIMIT)
+      } catch (e: Exception) {
+        DEFAULT_UPCOMING_LIMIT
+      }
+    }
+
+    fun parseUpcoming(json: String?): List<UpcomingEntry>? {
+      if (json.isNullOrEmpty()) return null
+      return try {
+        val root = JSONObject(json)
+        if (!root.has("upcoming")) return null
+        val arr = root.getJSONArray("upcoming")
+        List(arr.length()) { i ->
+          val o = arr.getJSONObject(i)
+          UpcomingEntry(
+              date = o.getString("date"),
+              weekday = o.getString("weekday"),
+              solarDay = o.getInt("solarDay"),
+              solarMonth = o.getInt("solarMonth"),
+              event = EventEntry(
+                  title = o.getString("title"),
+                  type = o.optString("type", "solar"),
+                  color = o.getLong("color").toInt(),
+              ),
+          )
+        }
+      } catch (e: Exception) {
+        null
+      }
+    }
 
     fun parseDays(json: String?): List<DayEntry> {
       if (json.isNullOrEmpty()) return emptyList()
@@ -268,6 +339,47 @@ abstract class KadeWidgetProvider(private val layout: Int, private val wide: Boo
     }
   }
 }
+
+private data class WideDensity(
+    val verticalPaddingDp: Float,
+    val gapDp: Float,
+    val dateSp: Float,
+    val titleSp: Float,
+    val tagSp: Float,
+    val dotSp: Float,
+    val rowHeightDp: Float,
+)
+
+private fun wideDensity(preferredLimit: Int): WideDensity =
+    when (preferredLimit) {
+      3 -> WideDensity(
+          verticalPaddingDp = 8f,
+          gapDp = 5f,
+          dateSp = 11f,
+          titleSp = 11f,
+          tagSp = 8f,
+          dotSp = 8f,
+          rowHeightDp = 30f,
+      )
+      5 -> WideDensity(
+          verticalPaddingDp = 6f,
+          gapDp = 2f,
+          dateSp = 9.5f,
+          titleSp = 9.5f,
+          tagSp = 7.5f,
+          dotSp = 7.5f,
+          rowHeightDp = 24f,
+      )
+      else -> WideDensity(
+          verticalPaddingDp = 7f,
+          gapDp = 4f,
+          dateSp = 10.5f,
+          titleSp = 10.5f,
+          tagSp = 8f,
+          dotSp = 8f,
+          rowHeightDp = 27f,
+      )
+    }
 
 private data class WidgetColors(
     val accent: Int,
@@ -321,6 +433,14 @@ private fun widgetColors(context: Context, json: String?): WidgetColors {
 
 data class EventEntry(val title: String, val type: String, val color: Int)
 
+data class UpcomingEntry(
+    val date: String,
+    val weekday: String,
+    val solarDay: Int,
+    val solarMonth: Int,
+    val event: EventEntry,
+)
+
 data class DayEntry(
     val date: String,
     val weekday: String,
@@ -337,5 +457,5 @@ data class DayEntry(
 /** 2x2: thứ, số ngày, tháng, âm lịch, can chi / sự kiện. */
 class KadeWidgetSmallProvider : KadeWidgetProvider(R.layout.widget_2x2, wide = false)
 
-/** 4x2: như 2x2 + cột "Sắp tới" tối đa 3 sự kiện. */
+/** 4x2: như 2x2 + cột "Sắp tới" theo cài đặt 3–5 sự kiện (mặc định 4). */
 class KadeWidgetWideProvider : KadeWidgetProvider(R.layout.widget_4x2, wide = true)

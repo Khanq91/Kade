@@ -45,9 +45,11 @@ void main() {
       expect(fake.refreshAt.length, widgetDays);
       expect(fake.refreshAt.first, DateTime(2027, 2, 2, 0, 0, 5));
       expect(fake.refreshAt.last, DateTime(2027, 3, 8, 0, 0, 5));
-      final initialTheme =
-          (jsonDecode(fake.pushed.last) as Map<String, dynamic>)['theme']
-              as Map;
+      final initialPayload =
+          jsonDecode(fake.pushed.last) as Map<String, dynamic>;
+      expect(initialPayload['upcomingLimit'], 4);
+      expect(initialPayload['upcoming'], isNotEmpty);
+      final initialTheme = initialPayload['theme'] as Map;
       expect(initialTheme['mode'], 'system');
       expect((initialTheme['light'] as Map)['ac'], 0xFFD97A93);
 
@@ -96,10 +98,18 @@ void main() {
         kadePaletteById('mint').dark.ac.toARGB32(),
       );
 
+      await c.read(widgetUpcomingCountProvider.notifier).set(5);
+      await tester.pumpAndSettle();
+      expect(fake.pushed.length, n0 + 5);
+      expect(
+        (jsonDecode(fake.pushed.last) as Map<String, dynamic>)['upcomingLimit'],
+        5,
+      );
+
       await sendLifecycle(tester, AppLifecycleState.paused);
       await sendLifecycle(tester, AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(fake.pushed.length, n0 + 5);
+      expect(fake.pushed.length, n0 + 6);
     },
   );
 

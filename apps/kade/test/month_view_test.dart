@@ -1,8 +1,12 @@
+import 'package:calendar_data/calendar_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kade/core/event_style.dart';
 import 'package:kade/core/strings.dart';
 import 'package:kade/core/theme/kade_theme_extension.dart';
+import 'package:kade/data/local/user_event_repository.dart';
+import 'package:kade/data/models/user_event.dart';
 import 'package:kade/features/month_view/month_number_roll.dart';
 import 'package:kade/features/month_view/month_view_screen.dart';
 
@@ -302,5 +306,81 @@ void main() {
     await tester.pumpWidget(await testApp('/2027/13'));
     await tester.pumpAndSettle();
     expect(find.text(Strings.monthTitle(now.month, now.year)), findsOneWidget);
+  });
+
+  testWidgets('ô lịch giới hạn nhãn và hiện +N theo số hàng 4/5/6 của tháng', (
+    tester,
+  ) async {
+    expect(maxEventTagsForRows(4), 3);
+    expect(maxEventTagsForRows(5), 2);
+    expect(maxEventTagsForRows(6), 1);
+
+    final box = await memoryUserEventsBox();
+    final repo = UserEventRepository(box);
+    Future<void> addEvents(int year, int month, int day, int count) async {
+      final at = DateTime.utc(year, month, day);
+      for (var i = 0; i < count; i++) {
+        await repo.put(
+          UserEvent(
+            id: '$year-$month-$day-$i',
+            title: 'Lịch $i',
+            type: CalendarType.solar,
+            day: day,
+            month: month,
+            year: year,
+            colorIndex: i,
+            createdAt: at,
+            updatedAt: at,
+          ),
+        );
+      }
+    }
+
+    // 2/2027 (4 hàng): 5 lịch → 3 nhãn + "+2"; 3 lịch → 3 nhãn, không có +N.
+    await addEvents(2027, 2, 10, 5);
+    await addEvents(2027, 2, 11, 3);
+    // 12/2026 (5 hàng): 5 lịch → 2 nhãn + "+3"; 2 lịch → 2 nhãn, không có +N.
+    await addEvents(2026, 12, 10, 5);
+    await addEvents(2026, 12, 11, 2);
+    // 11/2026 (6 hàng): 4 lịch → 1 nhãn + "+3"; 1 lịch → 1 nhãn, không có +N.
+    await addEvents(2026, 11, 10, 4);
+    await addEvents(2026, 11, 11, 1);
+
+    void checkTile(String iso, int expectedTags, String? expectedMore) {
+      final dayFinder = find.byKey(ValueKey('day-$iso'));
+      expect(
+        find.descendant(of: dayFinder, matching: find.byType(TypeTag)),
+        findsNWidgets(expectedTags),
+      );
+      final moreFinder = find.descendant(
+        of: dayFinder,
+        matching: find.byType(MoreEventsTag),
+      );
+      if (expectedMore == null) {
+        expect(moreFinder, findsNothing);
+      } else {
+        expect(moreFinder, findsOneWidget);
+        expect(
+          find.descendant(of: moreFinder, matching: find.text(expectedMore)),
+          findsOneWidget,
+        );
+      }
+    }
+
+    setViewport(tester, const Size(390, 844));
+    await tester.pumpWidget(await testApp('/2027/02', userEventsBox: box));
+    await tester.pumpAndSettle();
+    checkTile('2027-02-10', 3, '+2');
+    checkTile('2027-02-11', 3, null);
+
+    await tester.pumpWidget(await testApp('/2026/12', userEventsBox: box));
+    await tester.pumpAndSettle();
+    checkTile('2026-12-10', 2, '+3');
+    checkTile('2026-12-11', 2, null);
+
+    await tester.pumpWidget(await testApp('/2026/11', userEventsBox: box));
+    await tester.pumpAndSettle();
+    checkTile('2026-11-10', 1, '+3');
+    checkTile('2026-11-11', 1, null);
   });
 }

@@ -67,11 +67,49 @@ void main() {
     );
     await c.read(remoteConfigProvider.future);
     expect(c.read(widgetDataProvider).days[5].events, isNotEmpty);
+    expect(
+      c
+          .read(widgetDataProvider)
+          .upcoming
+          .any((e) => e.title == 'Tết Nguyên đán'),
+      isTrue,
+    );
     await c.read(layersProvider.notifier).toggle(EventLayer.vnHoliday);
-    final tet = c.read(widgetDataProvider).days[5];
+    final data = c.read(widgetDataProvider);
+    final tet = data.days[5];
     expect(tet.events, isEmpty);
     expect(tet.isOffDay, isTrue); // nghỉ vẫn đúng
+    expect(data.upcoming.any((e) => e.layer == EventLayer.vnHoliday), isFalse);
   });
+
+  test(
+    'upcoming 4x2 phủ đủ 5 sự kiện sau 31/12/2026 và không lặp ngày Tết',
+    () async {
+      final c = ProviderContainer.test(
+        overrides: await testOverrides(today: DateTime.utc(2026, 12, 31)),
+      );
+      await c.read(remoteConfigProvider.future);
+      final data = c.read(widgetDataProvider);
+      expect(data.days.length, widgetDays);
+      final titles = data.upcoming.take(5).map((e) => e.title).toList();
+      expect(titles, [
+        'Tết Dương lịch',
+        'Ông Công Ông Táo',
+        'Ngày thành lập Đảng Cộng sản Việt Nam',
+        'Giao thừa',
+        'Tết Nguyên đán',
+      ]);
+      // Tết Nguyên đán (3 ngày) chỉ xuất hiện 1 lần ở ngày bắt đầu.
+      expect(
+        data.upcoming.where((e) => e.title == 'Tết Nguyên đán'),
+        hasLength(1),
+      );
+      final json = jsonDecode(data.encode()) as Map<String, dynamic>;
+      final upcoming = json['upcoming'] as List;
+      expect(upcoming.length, greaterThanOrEqualTo(5));
+      expect((upcoming[4] as Map)['date'], '2027-02-06');
+    },
+  );
 
   test('widgetRouteOf: kade://open/d/… → /d/…; rỗng → null', () {
     expect(

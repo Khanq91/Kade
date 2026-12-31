@@ -276,6 +276,27 @@ class ThemeScreen extends ConsumerWidget {
                       .read(dockStyleProvider.notifier)
                       .set(DockStyle.values[index]),
                 ),
+                const SizedBox(height: 14),
+                Text(
+                  Strings.widgetUpcomingLabel.toUpperCase(),
+                  style: sectionStyle,
+                ),
+                const SizedBox(height: 8),
+                TabPillGlide(
+                  key: const ValueKey('widget-upcoming-count-control'),
+                  tabs: [
+                    for (final count in WidgetUpcomingCountNotifier.options)
+                      TabPillGlideOption(
+                        label: Strings.widgetUpcomingOption(count),
+                      ),
+                  ],
+                  index: WidgetUpcomingCountNotifier.options.indexOf(
+                    ref.watch(widgetUpcomingCountProvider),
+                  ),
+                  onChanged: (index) => ref
+                      .read(widgetUpcomingCountProvider.notifier)
+                      .set(WidgetUpcomingCountNotifier.options[index]),
+                ),
               ] else ...[
                 const SizedBox(height: 14),
                 ...preview,

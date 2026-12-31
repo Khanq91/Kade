@@ -380,3 +380,10 @@ Format và quy tắc ghi: xem `AGENTS.md` §4.
 - Quyết định: cả hai kiểu dock lấy màu gốc theo loại lễ hoặc màu đã chọn cho sự kiện cá nhân hằng năm/một lần. Nút thu/mở nằm ở giữa phía trên dock và lưu trạng thái trong phiên. Bỏ highlight khi nhấn và ripple trên nội dung thẻ. Riêng Tinh gọn co/nảy khi nhấn, vuốt vòng các mục và trượt ngang khi đổi tab.
 - Lý do: kéo lên ở Tinh gọn cho xem trước cùng trang Chi tiết. Khi mở từ dock ở cả hai kiểu, kéo xuống từ tiêu đề hoặc quá đầu danh sách để quay về dock, giữ thao tác cuộn và đổi ngày trong Chi tiết.
 - Hệ quả: router giữ nguồn mở từ dock khi đổi ngày trong Chi tiết. Trạng thái thu thẻ sống trong ProviderScope, không ghi Hive. Điều hướng Web giữ luồng hiện có.
+
+
+## 2026-12-31 — D062 — Giới hạn nhãn ô lịch theo số hàng tháng và tùy chọn 3–5 sự kiện ở widget 4×2
+- Bởi: user chốt hành vi trong chat; agent chọn cách tích hợp.
+- Quyết định: (1) Ô lịch tháng (`DayTile`) giới hạn số nhãn sự kiện theo số hàng của tháng: 4 hàng tối đa 3 nhãn, 5 hàng tối đa 2, 6 hàng tối đa 1; khi ngày có nhiều hơn mức này, hiện thêm ô `+N` (`MoreEventsTag`) cho số sự kiện còn lại. (2) Thêm cài đặt Android `widgetUpcomingCount` trong box settings (3/4/5, mặc định 4) đặt trong Giao diện bằng `TabPillGlide`. `WidgetUpdater` đẩy thêm `upcomingLimit` và `WidgetData.upcoming` (quét 95 ngày qua `visibleDayItems`, gộp sự kiện nhiều ngày về ngày bắt đầu) để widget 4×2 hiển thị đủ 3–5 sự kiện ngay cả ở các tháng thưa lễ; `KadeWidgetProvider` có đủ 5 hàng (`up_row1..up_row5`) và điều chỉnh khoảng cách/cỡ chữ theo mức 3/4/5 (vẫn hạ số hàng khi bị thu thấp hoặc cỡ chữ hệ thống lớn).
+- Lý do: số hàng 4/5/6 đổi chiều cao ô lịch đáng kể nên giới hạn cố định 3 nhãn không hợp mọi tháng và không báo còn sự kiện ẩn; widget 4×2 còn nhiều khoảng trống dưới 3 dòng và 35 ngày đôi khi chỉ có 3 lễ.
+- Hệ quả: không đổi schema Hive (`UserEvent`/`SyncEnvelope`), giữ `widgetDays = 35` và fallback đọc `days` nếu JSON cũ thiếu `upcoming`. Cập nhật `docs/manual-test.md` R.12.

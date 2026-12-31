@@ -342,7 +342,9 @@ class _MonthViewScreenState extends ConsumerState<MonthViewScreen>
     );
     final next = preview == null
         ? null
-        : RepaintBoundary(child: _MonthGrid(data: preview, today: today));
+        : RepaintBoundary(
+            child: _MonthGrid(data: preview, today: today),
+          );
     return LayoutBuilder(
       builder: (_, constraints) => GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -734,6 +736,7 @@ class _MonthGrid extends StatelessWidget {
     final offset = first.weekday - DateTime.monday;
     final count = data.days.length;
     final rows = ((offset + count) / 7).ceil();
+    final maxTags = maxEventTagsForRows(rows);
     return Column(
       children: [
         for (var r = 0; r < rows; r++)
@@ -741,7 +744,9 @@ class _MonthGrid extends StatelessWidget {
             child: Row(
               children: [
                 for (var c = 0; c < 7; c++)
-                  Expanded(child: _tile(context, r * 7 + c - offset + 1)),
+                  Expanded(
+                    child: _tile(context, r * 7 + c - offset + 1, maxTags),
+                  ),
               ],
             ),
           ),
@@ -749,17 +754,26 @@ class _MonthGrid extends StatelessWidget {
     );
   }
 
-  Widget _tile(BuildContext context, int day) {
+  Widget _tile(BuildContext context, int day, int maxTags) {
     if (day < 1 || day > data.days.length) return const SizedBox.shrink();
     final cell = data.days[DateTime.utc(data.year, data.month, day)]!;
     return DayTile(
       key: ValueKey('day-${isoDate(cell.date)}'),
       cell: cell,
       isToday: cell.date == today,
+      maxTags: maxTags,
       onTap: () => openDay(context, cell.date),
     );
   }
 }
+
+/// Số nhãn sự kiện tối đa trong mỗi ô lịch theo số hàng của tháng:
+/// 4 hàng → tối đa 3 nhãn (+N nếu dư), 5 hàng → 2 (+N), 6 hàng → 1 (+N).
+int maxEventTagsForRows(int rows) => switch (rows) {
+  <= 4 => 3,
+  5 => 2,
+  _ => 1,
+};
 
 /// Một ô ngày: số dương, số âm (mùng 1 dạng "1/M"), nền nghỉ, viền hôm nay,
 /// nhãn ÂL/DL màu theo kind (D021). Public để test đọc [cell].
@@ -777,11 +791,13 @@ class DayTile extends StatelessWidget {
     required this.cell,
     required this.isToday,
     required this.onTap,
+    this.maxTags = 3,
   });
 
   final DayCell cell;
   final bool isToday;
   final VoidCallback onTap;
+  final int maxTags;
 
   @override
   Widget build(BuildContext context) {
@@ -818,6 +834,14 @@ class DayTile extends StatelessWidget {
       for (final e in events) EventTag(event: e),
       for (final e in userEvents) UserEventTag(event: e),
     ];
+    final visibleTags = tags.take(maxTags).toList();
+    final remainingTags = tags.length - visibleTags.length;
+    final Color moreBg = isToday
+        ? (k?.on ?? scheme.onPrimary).withValues(alpha: 0.22)
+        : (k?.ac2 ?? scheme.secondaryContainer);
+    final Color moreFg = isToday
+        ? (k?.on ?? scheme.onPrimary)
+        : (k?.acT ?? scheme.onSecondaryContainer);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -852,6 +876,7 @@ class DayTile extends StatelessWidget {
                         fontFamily: kadeDisplayFont,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
+                        height: 1.2,
                         color: dayColor,
                       ),
                     ),
@@ -891,7 +916,15 @@ class DayTile extends StatelessWidget {
                             Wrap(
                               spacing: 2,
                               runSpacing: 2,
-                              children: tags.take(3).toList(),
+                              children: [
+                                ...visibleTags,
+                                if (remainingTags > 0)
+                                  MoreEventsTag(
+                                    count: remainingTags,
+                                    background: moreBg,
+                                    foreground: moreFg,
+                                  ),
+                              ],
                             ),
                           ],
                         ),
@@ -920,38 +953,34 @@ class _Legend extends StatelessWidget {
       fontSize: 10.5,
       color: k?.mu ?? scheme.onSurfaceVariant,
     );
-    Widget pill(
-      String label, {
-      Color? dotColor,
-      Color? bg,
-      Color? fg,
-    }) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg ?? k?.sf ?? scheme.surface,
-        borderRadius: BorderRadius.circular(kadePillRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (dotColor != null) ...[
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            label,
-            style: fg != null ? dotStyle.copyWith(color: fg) : dotStyle,
+    Widget pill(String label, {Color? dotColor, Color? bg, Color? fg}) =>
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: bg ?? k?.sf ?? scheme.surface,
+            borderRadius: BorderRadius.circular(kadePillRadius),
           ),
-        ],
-      ),
-    );
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: fg != null ? dotStyle.copyWith(color: fg) : dotStyle,
+              ),
+            ],
+          ),
+        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
       child: Wrap(
@@ -961,10 +990,7 @@ class _Legend extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           pill(Strings.kindHoliday, dotColor: kindColor(EventKind.vnHoliday)),
-          pill(
-            Strings.kindMemorial,
-            dotColor: kindColor(EventKind.vnMemorial),
-          ),
+          pill(Strings.kindMemorial, dotColor: kindColor(EventKind.vnMemorial)),
           pill(
             Strings.kindInternational,
             dotColor: kindColor(EventKind.international),
