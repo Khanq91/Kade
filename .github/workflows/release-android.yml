@@ -2,6 +2,7 @@
 # Chạy tay trên một nhánh chỉ tạo artifact.
 # Secrets (docs/setup-google.md D.8): KADE_KEYSTORE_BASE64, KADE_KEYSTORE_PASSWORD,
 # KADE_KEY_ALIAS, KADE_KEY_PASSWORD, KADE_CONFIG_URL, KADE_WEB_CLIENT_ID.
+# Variable (tùy chọn): KADE_ENABLE_GCAL (mặc định false; đặt true để bật Google Calendar).
 name: release-android
 
 on:
@@ -132,6 +133,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
           KADE_CONFIG_URL: ${{ secrets.KADE_CONFIG_URL }}
           KADE_WEB_CLIENT_ID: ${{ secrets.KADE_WEB_CLIENT_ID }}
+          KADE_ENABLE_GCAL: ${{ vars.KADE_ENABLE_GCAL || secrets.KADE_ENABLE_GCAL || 'false' }}
         run: |
           args=(
             --release
@@ -139,6 +141,7 @@ jobs:
             --build-number="$BUILD_NUMBER"
             --dart-define=KADE_CONFIG_URL="$KADE_CONFIG_URL"
             --dart-define=KADE_WEB_CLIENT_ID="$KADE_WEB_CLIENT_ID"
+            --dart-define=KADE_ENABLE_GCAL="$KADE_ENABLE_GCAL"
           )
           flutter build apk "${args[@]}"
           flutter build appbundle "${args[@]}"

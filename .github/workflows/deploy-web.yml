@@ -3,6 +3,7 @@
 # User cần làm một lần (docs/setup-google.md phần C): Settings → Pages →
 # Source = GitHub Actions; 2 secrets KADE_CONFIG_URL, KADE_WEB_CLIENT_ID;
 # thêm origin https://<user>.github.io vào OAuth client Web.
+# Variable (tùy chọn): KADE_ENABLE_GCAL (mặc định false).
 name: build-and-deploy
 
 on:
@@ -56,6 +57,7 @@ jobs:
           --base-href "/${{ github.event.repository.name }}/"
           --dart-define=KADE_CONFIG_URL=${{ secrets.KADE_CONFIG_URL }}
           --dart-define=KADE_WEB_CLIENT_ID=${{ secrets.KADE_WEB_CLIENT_ID }}
+          --dart-define=KADE_ENABLE_GCAL=${{ vars.KADE_ENABLE_GCAL || secrets.KADE_ENABLE_GCAL || 'false' }}
 
       # Privacy policy cho Play listing (bước 18): flutter build web không copy
       # file lạ trong web/ nên chép thủ công → https://<user>.github.io/<repo>/privacy.html
@@ -69,6 +71,7 @@ jobs:
           flutter build apk --debug
           --dart-define=KADE_CONFIG_URL=${{ secrets.KADE_CONFIG_URL }}
           --dart-define=KADE_WEB_CLIENT_ID=${{ secrets.KADE_WEB_CLIENT_ID }}
+          --dart-define=KADE_ENABLE_GCAL=${{ vars.KADE_ENABLE_GCAL || secrets.KADE_ENABLE_GCAL || 'false' }}
 
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
